@@ -99,6 +99,46 @@ describe('harmonyPlaygroundPlatform', () => {
     expect(connectMock).toHaveBeenCalled();
   });
 
+  test('passes agent options through deferred initial and recreated agents', async () => {
+    const { HarmonyAgent } = await import('../../src/agent');
+    const { harmonyPlaygroundPlatform } = await import('../../src/platform');
+    const agentOptions = { replanningCycleLimit: 5, waitAfterAction: 700 };
+    const prepared = await harmonyPlaygroundPlatform.prepare({
+      agentOptions,
+      deferConnection: true,
+    });
+    const created = await prepared.sessionManager?.createSession({
+      deviceId: 'SERIAL123',
+    });
+    await created?.agentFactory?.();
+
+    expect(HarmonyAgent).toHaveBeenCalledTimes(2);
+    expect(HarmonyAgent).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      agentOptions,
+    );
+    expect(HarmonyAgent).toHaveBeenNthCalledWith(
+      2,
+      expect.anything(),
+      agentOptions,
+    );
+  });
+
+  test('passes agent options through the direct agent factory', async () => {
+    const { HarmonyAgent } = await import('../../src/agent');
+    const { harmonyPlaygroundPlatform } = await import('../../src/platform');
+    const agentOptions = { screenshotShrinkFactor: 2 };
+    const prepared = await harmonyPlaygroundPlatform.prepare({
+      agentOptions,
+      deviceId: 'SERIAL123',
+    });
+
+    await prepared.agentFactory?.();
+
+    expect(HarmonyAgent).toHaveBeenCalledWith(expect.anything(), agentOptions);
+  });
+
   test('keeps deferred setup usable when no HarmonyOS devices are connected', async () => {
     getConnectedDevicesMock.mockResolvedValue([]);
 

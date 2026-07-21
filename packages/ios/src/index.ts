@@ -9,3 +9,4 @@ export { IOSWebDriverClient } from './ios-webdriver-client';
 export { overrideAIConfig } from '@midscene/shared/env';
 export { checkIOSEnvironment } from './utils';
 export { iosPlaygroundPlatform } from './platform';
+export type { IOSPlatformOptions } from './platform';

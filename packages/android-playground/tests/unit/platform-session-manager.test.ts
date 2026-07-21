@@ -76,6 +76,59 @@ describe('androidPlaygroundPlatform session manager', () => {
     expect(connectMock).toHaveBeenCalled();
   });
 
+  test('passes agent options to initial and recreated agents', async () => {
+    const { AndroidAgent } = await import('@midscene/android');
+    const { androidPlaygroundPlatform } = await import('../../src/platform');
+    const agentOptions = {
+      replanningCycleLimit: 7,
+      waitAfterAction: 450,
+    };
+    const prepared = await androidPlaygroundPlatform.prepare({ agentOptions });
+    const created = await prepared.sessionManager?.createSession({
+      deviceId: 'SERIAL123',
+    });
+
+    await created?.agentFactory?.();
+
+    expect(AndroidAgent).toHaveBeenCalledTimes(2);
+    expect(AndroidAgent).toHaveBeenNthCalledWith(
+      1,
+      currentDevice,
+      agentOptions,
+    );
+    expect(AndroidAgent).toHaveBeenNthCalledWith(
+      2,
+      currentDevice,
+      agentOptions,
+    );
+    const androidAgentMock = AndroidAgent as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    expect(androidAgentMock.mock.calls[0]?.[1]).not.toBe(
+      androidAgentMock.mock.calls[1]?.[1],
+    );
+  });
+
+  test('keeps the Scrcpy controller lifecycle independent from agent options', async () => {
+    const scrcpyServer = {
+      currentDeviceId: null as string | null,
+      launch: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+    };
+    const { androidPlaygroundPlatform } = await import('../../src/platform');
+    const prepared = await androidPlaygroundPlatform.prepare({
+      agentOptions: { waitAfterAction: 500 },
+      scrcpyServer,
+    });
+    await prepared.sessionManager?.createSession({ deviceId: 'SERIAL123' });
+    await prepared.sidecars?.[0]?.start?.();
+    await prepared.sidecars?.[0]?.stop?.();
+
+    expect(scrcpyServer.currentDeviceId).toBe('SERIAL123');
+    expect(scrcpyServer.launch).toHaveBeenCalledWith(5700);
+    expect(scrcpyServer.close).toHaveBeenCalledTimes(1);
+  });
+
   test('keeps the setup schema usable when adb discovery fails', async () => {
     getConnectedDevicesWithDetailsMock
       .mockRejectedValueOnce(new Error('adb executable not found'))

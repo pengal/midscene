@@ -5,3 +5,4 @@ export { HarmonyMidsceneTools } from './agent-tools';
 export { overrideAIConfig } from '@midscene/shared/env';
 export { getConnectedDevices } from './utils';
 export { harmonyPlaygroundPlatform } from './platform';
+export type { HarmonyPlatformOptions } from './platform';

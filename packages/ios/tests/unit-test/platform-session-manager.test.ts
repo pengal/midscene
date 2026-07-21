@@ -84,4 +84,30 @@ describe('iosPlaygroundPlatform session manager', () => {
       wdaPort: 8300,
     });
   });
+
+  test('passes agent options while keeping WDA connection fields authoritative', async () => {
+    const { iosPlaygroundPlatform } = await import('../../src/platform');
+    const prepared = await iosPlaygroundPlatform.prepare({
+      agentOptions: {
+        replanningCycleLimit: 12,
+        waitAfterAction: 600,
+      },
+    });
+    const created = await prepared.sessionManager?.createSession({
+      host: 'wda.example.com',
+      port: 8200,
+      sessionId: 'session-1',
+    });
+    await created?.agentFactory?.();
+
+    const expected = {
+      replanningCycleLimit: 12,
+      sessionId: 'session-1',
+      waitAfterAction: 600,
+      wdaHost: 'wda.example.com',
+      wdaPort: 8200,
+    };
+    expect(agentFromWebDriverAgentMock).toHaveBeenNthCalledWith(1, expected);
+    expect(agentFromWebDriverAgentMock).toHaveBeenNthCalledWith(2, expected);
+  });
 });

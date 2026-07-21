@@ -114,4 +114,35 @@ describe('computerPlaygroundPlatform session manager', () => {
       executionUx: 'countdown-before-run',
     });
   });
+
+  test('keeps agent options while reserving the selected display id', async () => {
+    checkAccessibilityPermissionMock.mockReturnValue({ hasPermission: true });
+    agentFromComputerMock.mockResolvedValue({
+      interface: { interfaceType: 'computer' },
+      destroy: vi.fn(),
+    });
+
+    const { computerPlaygroundPlatform } = await import('../../src/platform');
+    const prepared = await computerPlaygroundPlatform.prepare({
+      agentOptions: {
+        replanningCycleLimit: 9,
+        waitAfterAction: 800,
+      },
+    });
+    const created = await prepared.sessionManager?.createSession({
+      displayId: '1',
+    });
+    await created?.agentFactory?.();
+
+    expect(agentFromComputerMock).toHaveBeenNthCalledWith(1, {
+      displayId: '1',
+      replanningCycleLimit: 9,
+      waitAfterAction: 800,
+    });
+    expect(agentFromComputerMock).toHaveBeenNthCalledWith(2, {
+      displayId: '1',
+      replanningCycleLimit: 9,
+      waitAfterAction: 800,
+    });
+  });
 });
