@@ -55,6 +55,7 @@ describe('StudioPlaygroundReadyProvider', () => {
       createElement(
         StudioPlaygroundReadyProvider,
         {
+          applyRuntimeSettings: async () => undefined,
           refreshDiscoveredDevices: async () => undefined,
           restartPlayground: async () => undefined,
           setDiscoveryPollingPaused: () => undefined,
@@ -83,6 +84,7 @@ describe('StudioPlaygroundReadyProvider', () => {
       createElement(
         StudioPlaygroundReadyProvider,
         {
+          applyRuntimeSettings: async () => undefined,
           refreshDiscoveredDevices: async () => undefined,
           restartPlayground: async () => undefined,
           setDiscoveryPollingPaused: () => undefined,
@@ -123,6 +125,7 @@ describe('StudioPlaygroundReadyProvider', () => {
         createElement(
           StudioPlaygroundReadyProvider,
           {
+            applyRuntimeSettings: async () => undefined,
             discoveredDevices: {
               android: [
                 {

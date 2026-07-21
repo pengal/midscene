@@ -120,6 +120,7 @@ const target = {
 
 function createReadyPlayground() {
   return {
+    applyRuntimeSettings: vi.fn(async () => undefined),
     controller: {
       state: {
         formValues: {},

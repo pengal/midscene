@@ -23,6 +23,7 @@ beforeAll(() => {
 
 function createReadyContextValue(): ReadyStudioPlaygroundContextValue {
   return {
+    applyRuntimeSettings: vi.fn(async () => undefined),
     phase: 'ready',
     serverUrl: 'http://127.0.0.1:5800',
     controller: {

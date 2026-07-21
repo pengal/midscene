@@ -131,6 +131,7 @@ function createConnectedStudioContext({
   };
 
   const context: StudioPlaygroundContextValue = {
+    applyRuntimeSettings: vi.fn(async () => undefined),
     phase: 'ready',
     serverUrl: 'http://127.0.0.1:5800',
     controller: {

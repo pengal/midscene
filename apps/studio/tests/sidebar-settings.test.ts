@@ -31,6 +31,7 @@ describe('studio sidebar settings entrypoints', () => {
     // still runs in the background).
     expect(html).not.toContain('Language');
     expect(html).toContain('Theme');
+    expect(html).toContain('Advanced');
     expect(html).toContain('GitHub');
     expect(html).toContain('Website');
     expect(html).not.toContain('Environment');

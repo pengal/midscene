@@ -179,6 +179,97 @@ describe('playground runtime bootstrap', () => {
     expect(androidLoadCount).toBe(1);
   });
 
+  it('passes agent options through the injected aggregate module path', async () => {
+    const prepareResult = (platformId: string) => ({
+      platformId,
+      title: platformId,
+      metadata: {},
+    });
+    const androidPrepare = vi.fn(async () => prepareResult('android'));
+    const iosPrepare = vi.fn(async () => prepareResult('ios'));
+    const harmonyPrepare = vi.fn(async () => prepareResult('harmony'));
+    const computerPrepare = vi.fn(async () => prepareResult('computer'));
+    let capturedPlatforms: RegisteredPlaygroundPlatform[] = [];
+
+    class FakeScrcpyServer {
+      currentDeviceId: string | null = null;
+      launch = vi.fn(async () => undefined);
+      close = vi.fn(async () => undefined);
+    }
+    class FakePuppeteerAgent {
+      destroy = vi.fn();
+    }
+
+    const runtime = createMultiPlatformRuntimeService({
+      agentOptions: {
+        screenshotShrinkFactor: 3,
+        waitAfterAction: 650,
+      },
+      loadModules: async () =>
+        ({
+          ScrcpyServer: FakeScrcpyServer,
+          androidPlaygroundPlatform: { prepare: androidPrepare },
+          buildPlaygroundBrowserUrl,
+          computerPlaygroundPlatform: { prepare: computerPrepare },
+          harmonyPlaygroundPlatform: { prepare: harmonyPrepare },
+          iosPlaygroundPlatform: { prepare: iosPrepare },
+          launchPreparedPlaygroundPlatform: async () => ({
+            close: async () => undefined,
+            host: '127.0.0.1',
+            port: 5800,
+            server: { setPreparedPlatform: () => undefined },
+          }),
+          launchPuppeteerPage: async () => ({ page: {}, freeFn: [] }),
+          prepareMultiPlatformPlayground: async (
+            platforms: RegisteredPlaygroundPlatform[],
+          ) => {
+            capturedPlatforms = platforms;
+            return prepareResult('multi-platform');
+          },
+          PuppeteerAgent: FakePuppeteerAgent,
+        }) as never,
+      resolvePackageStaticDir: (packageName) => `/virtual/${packageName}`,
+    });
+
+    await runtime.start();
+    await capturedPlatforms
+      .find((platform) => platform.id === 'android')
+      ?.prepare();
+    await capturedPlatforms
+      .find((platform) => platform.id === 'ios')
+      ?.prepare();
+    await capturedPlatforms
+      .find((platform) => platform.id === 'harmony')
+      ?.prepare();
+    await capturedPlatforms
+      .find((platform) => platform.id === 'computer')
+      ?.prepare();
+
+    const agentOptions = {
+      screenshotShrinkFactor: 3,
+      waitAfterAction: 650,
+    };
+    expect(androidPrepare).toHaveBeenCalledWith({
+      agentOptions,
+      scrcpyServer: expect.any(FakeScrcpyServer),
+      staticDir: '/virtual/@midscene/android-playground',
+    });
+    expect(iosPrepare).toHaveBeenCalledWith({
+      agentOptions,
+      staticDir: '/virtual/@midscene/ios',
+    });
+    expect(harmonyPrepare).toHaveBeenCalledWith({
+      agentOptions,
+      deferConnection: true,
+      staticDir: '/virtual/@midscene/harmony',
+    });
+    expect(computerPrepare).toHaveBeenCalledWith({
+      agentOptions,
+      getWindowController: expect.any(Function),
+      staticDir: '/virtual/@midscene/computer-playground',
+    });
+  });
+
   it('prepares a Web session with Puppeteer and MJPEG preview metadata', async () => {
     const cleanupBrowser = vi.fn();
     const destroyAgent = vi.fn();
@@ -206,6 +297,10 @@ describe('playground runtime bootstrap', () => {
       | undefined;
 
     const runtime = createMultiPlatformRuntimeService({
+      agentOptions: {
+        replanningCycleLimit: 6,
+        waitAfterAction: 550,
+      },
       loadPlaygroundCore: (async () =>
         ({
           launchPreparedPlaygroundPlatform: async () => ({
@@ -308,10 +403,117 @@ describe('playground runtime bootstrap', () => {
     expect(session?.metadata?.sessionDisplayName).toBe('http://localhost:4173');
     expect(session?.preview?.kind).toBe('mjpeg');
     expect(agent).toBeInstanceOf(FakePuppeteerAgent);
+    expect((agent as unknown as FakePuppeteerAgent).opts).toEqual({
+      cacheId: 'studio-web',
+      replanningCycleLimit: 6,
+      waitAfterAction: 550,
+    });
 
     await prepared?.sessionManager?.destroySession?.();
     expect(destroyAgent).toHaveBeenCalledTimes(1);
     expect(cleanupBrowser).toHaveBeenCalledTimes(1);
+  });
+
+  it('short-circuits ready restarts but applies changed settings serially', async () => {
+    const close = vi.fn(async () => undefined);
+    const launch = vi.fn(async () => ({
+      close,
+      host: '127.0.0.1',
+      port: 5800,
+      server: { setPreparedPlatform: () => undefined },
+    }));
+    const runtime = createMultiPlatformRuntimeService({
+      agentOptions: { waitAfterAction: 300 },
+      loadPlaygroundCore: (async () =>
+        ({
+          buildPlaygroundBrowserUrl,
+          launchPreparedPlaygroundPlatform: launch,
+          prepareMultiPlatformPlayground: async () => ({
+            platformId: 'multi-platform',
+            title: 'Midscene Studio Beta',
+            metadata: {},
+          }),
+        }) as unknown as Awaited<
+          ReturnType<PlaygroundCoreLoader>
+        >) as PlaygroundCoreLoader,
+    });
+
+    await expect(runtime.start()).resolves.toMatchObject({ status: 'ready' });
+    await expect(
+      runtime.restart({ waitAfterAction: 300 }),
+    ).resolves.toMatchObject({ status: 'ready' });
+    expect(close).not.toHaveBeenCalled();
+    expect(launch).toHaveBeenCalledTimes(1);
+
+    await expect(
+      runtime.restart({ waitAfterAction: 700 }),
+    ).resolves.toMatchObject({ status: 'ready' });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(launch).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows the same desired settings to retry after an error', async () => {
+    let launchAttempt = 0;
+    const runtime = createMultiPlatformRuntimeService({
+      agentOptions: { replanningCycleLimit: 4 },
+      loadPlaygroundCore: (async () =>
+        ({
+          buildPlaygroundBrowserUrl,
+          launchPreparedPlaygroundPlatform: async () => {
+            launchAttempt += 1;
+            if (launchAttempt === 1) throw new Error('first launch failed');
+            return {
+              close: async () => undefined,
+              host: '127.0.0.1',
+              port: 5800,
+              server: { setPreparedPlatform: () => undefined },
+            };
+          },
+          prepareMultiPlatformPlayground: async () => ({
+            platformId: 'multi-platform',
+            title: 'Midscene Studio Beta',
+            metadata: {},
+          }),
+        }) as unknown as Awaited<
+          ReturnType<PlaygroundCoreLoader>
+        >) as PlaygroundCoreLoader,
+    });
+
+    await expect(runtime.start()).resolves.toMatchObject({ status: 'error' });
+    await expect(runtime.restart()).resolves.toMatchObject({ status: 'ready' });
+    expect(launchAttempt).toBe(2);
+  });
+
+  it('recovers the lifecycle queue after close rejects', async () => {
+    const close = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('close failed'))
+      .mockResolvedValue(undefined);
+    const runtime = createMultiPlatformRuntimeService({
+      loadPlaygroundCore: (async () =>
+        ({
+          buildPlaygroundBrowserUrl,
+          launchPreparedPlaygroundPlatform: async () => ({
+            close,
+            host: '127.0.0.1',
+            port: 5800,
+            server: { setPreparedPlatform: () => undefined },
+          }),
+          prepareMultiPlatformPlayground: async () => ({
+            platformId: 'multi-platform',
+            title: 'Midscene Studio Beta',
+            metadata: {},
+          }),
+        }) as unknown as Awaited<
+          ReturnType<PlaygroundCoreLoader>
+        >) as PlaygroundCoreLoader,
+    });
+
+    await runtime.start();
+    await expect(runtime.restart({ waitAfterAction: 400 })).rejects.toThrow(
+      'close failed',
+    );
+    await expect(runtime.start()).resolves.toMatchObject({ status: 'ready' });
   });
 
   it('prepares Harmony in deferred mode so Studio never exits on device selection', async () => {

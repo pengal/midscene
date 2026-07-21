@@ -30,6 +30,8 @@ export default defineConfig({
     environmentMatchGlobs: [
       ['tests/theme-provider.test.ts', 'jsdom'],
       ['tests/main-content-overview.test.tsx', 'jsdom'],
+      ['tests/advanced-settings-storage.test.ts', 'jsdom'],
+      ['tests/studio-playground-provider-settings.test.tsx', 'jsdom'],
     ],
     include: ['tests/**/*.test.{mjs,ts,tsx}'],
   },

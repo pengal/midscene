@@ -1,4 +1,5 @@
 import type { PlaygroundControllerResult } from '@midscene/playground-app';
+import type { StudioRuntimeSettingsV1 } from '@shared/advanced-settings';
 import type {
   DiscoveredDevice,
   PlatformDiscoveryError,
@@ -40,6 +41,9 @@ export type DiscoveryErrorsByPlatform = Partial<
 export type StudioPlaygroundContextValue =
   | {
       phase: 'booting';
+      applyRuntimeSettings: (
+        settings: StudioRuntimeSettingsV1,
+      ) => Promise<void>;
       restartPlayground: () => Promise<void>;
       refreshDiscoveredDevices: () => Promise<void>;
       setDiscoveryPollingPaused: (paused: boolean) => void;
@@ -48,6 +52,9 @@ export type StudioPlaygroundContextValue =
     }
   | {
       phase: 'error';
+      applyRuntimeSettings: (
+        settings: StudioRuntimeSettingsV1,
+      ) => Promise<void>;
       error: string;
       restartPlayground: () => Promise<void>;
       refreshDiscoveredDevices: () => Promise<void>;
@@ -57,6 +64,9 @@ export type StudioPlaygroundContextValue =
     }
   | {
       phase: 'ready';
+      applyRuntimeSettings: (
+        settings: StudioRuntimeSettingsV1,
+      ) => Promise<void>;
       serverUrl: string;
       controller: PlaygroundControllerResult;
       restartPlayground: () => Promise<void>;
