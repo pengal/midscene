@@ -383,6 +383,9 @@ export class Agent<
       generateReport: this.opts.generateReport,
       persistExecutionDump: this.opts.persistExecutionDump,
       outputFormat: this.opts.outputFormat,
+      screenshotFilter: this.opts.reportScreenshotFilter,
+      imageFormat: this.opts.reportImageFormat,
+      imageQuality: this.opts.reportImageQuality,
       autoPrintReportMsg: this.opts.autoPrintReportMsg,
       reuseExistingReport:
         this.opts.reportAttributes?.['data-group-id'] === this.reportFileName,

@@ -740,9 +740,16 @@ export type ExecutionTaskPlanningLocate =
 /*
 How a report file stores screenshots:
 - `inline`: base64 image script tags embedded in the single HTML file
-- `directory`: external PNG files under a sibling `screenshots/` dir
+- `directory`: external image files under a sibling `screenshots/` dir
 */
 export type ScreenshotMode = 'inline' | 'directory';
+
+export type ReportScreenshotFilter =
+  | { mode: 'all' }
+  | { mode: 'none' }
+  | { mode: 'actions'; actions: string[] };
+
+export type ReportImageFormat = 'original' | 'jpeg';
 
 /*
 Report metadata - extracted from ReportActionDump for per-execution writes
@@ -916,7 +923,7 @@ export interface AgentOpt {
    * Use directory-based report format with separate image files.
    *
    * When enabled:
-   * - Screenshots are saved as PNG files in a `screenshots/` subdirectory
+   * - Screenshots are saved as image files in a `screenshots/` subdirectory
    * - Report is generated as `index.html` with relative image paths
    * - Reduces memory usage and report file size
    *
@@ -927,6 +934,23 @@ export interface AgentOpt {
    * @default 'single-html'
    */
   outputFormat?: 'single-html' | 'html-and-external-assets';
+
+  /**
+   * Select which action screenshots are retained in the generated report.
+   * Action names match `ExecutionTask.subType`, for example `Tap` or `Input`.
+   * @default { mode: 'all' }
+   */
+  reportScreenshotFilter?: ReportScreenshotFilter;
+
+  /**
+   * Encoding used when report screenshots are persisted.
+   * `original` preserves the captured PNG/JPEG bytes; `jpeg` re-encodes them.
+   * @default 'original'
+   */
+  reportImageFormat?: ReportImageFormat;
+
+  /** JPEG quality used when `reportImageFormat` is `jpeg`. */
+  reportImageQuality?: number;
 
   onTaskStartTip?: OnTaskStartTip;
   aiActContext?: string;

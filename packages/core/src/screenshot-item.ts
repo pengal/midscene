@@ -132,7 +132,11 @@ export class ScreenshotItem {
    * Releases base64 memory, but keeps HTML path for lazy loading recovery.
    * @param htmlPath - absolute path to the HTML file containing the image
    */
-  markPersistedInline(htmlPath: string): ScreenshotRef {
+  markPersistedInline(
+    htmlPath: string,
+    format: 'png' | 'jpeg' = this._format,
+  ): ScreenshotRef {
+    this._format = format;
     const ref = this.createRef('inline');
     this._serializedRef = ref;
     this._persistedHtmlPath = htmlPath;
@@ -147,7 +151,9 @@ export class ScreenshotItem {
   registerPersistedFileCopy(
     relativePath: string,
     absolutePath: string,
+    format: 'png' | 'jpeg' = this._format,
   ): ScreenshotRef {
+    this._format = format;
     const ref = this.createRef('file', relativePath);
     this._persistedPath = absolutePath;
     this._base64 = null;
@@ -163,8 +169,13 @@ export class ScreenshotItem {
   markPersistedToPath(
     relativePath: string,
     absolutePath: string,
+    format: 'png' | 'jpeg' = this._format,
   ): ScreenshotRef {
-    const ref = this.registerPersistedFileCopy(relativePath, absolutePath);
+    const ref = this.registerPersistedFileCopy(
+      relativePath,
+      absolutePath,
+      format,
+    );
     this._serializedRef = ref;
     return ref;
   }

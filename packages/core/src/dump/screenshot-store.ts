@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { writeFile as writeFileAsync } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
+import { convertImgBufferToJpeg } from '@midscene/shared/img';
 import type { ScreenshotItem } from '../screenshot-item';
 import { extractImageByIdSync } from './html-utils';
 
@@ -130,6 +131,8 @@ export class ScreenshotStore {
     base64: string,
   ) => void | Promise<void>;
   private readonly alsoWriteFileCopy: boolean;
+  private readonly imageFormat: 'original' | 'jpeg';
+  private readonly imageQuality: number;
   private readonly writtenInlineIds = new Set<string>();
   private readonly writtenFileIds = new Set<string>();
 
@@ -141,6 +144,8 @@ export class ScreenshotStore {
     alsoWriteFileCopy?: boolean;
     /** @deprecated Use alsoWriteFileCopy instead. */
     ensureFileCopy?: boolean;
+    imageFormat?: 'original' | 'jpeg';
+    imageQuality?: number;
   }) {
     this.mode = options.mode;
     this.reportPath = options.reportPath;
@@ -148,13 +153,17 @@ export class ScreenshotStore {
     this.writeInlineImage = options.writeInlineImage;
     this.alsoWriteFileCopy =
       options.alsoWriteFileCopy ?? options.ensureFileCopy ?? false;
+    this.imageFormat = options.imageFormat ?? 'original';
+    this.imageQuality = options.imageQuality ?? 80;
   }
 
   async persist(screenshot: ScreenshotItem): Promise<ScreenshotRef> {
+    const encoded = await this.encodeScreenshot(screenshot);
     const shouldWriteFileCopy =
       this.mode === 'directory' || this.alsoWriteFileCopy;
     const fileRef = shouldWriteFileCopy
       ? await this.persistToSharedFileIfNeeded(screenshot, {
+          encoded,
           markAsPersisted: this.mode === 'directory',
         })
       : null;
@@ -166,10 +175,10 @@ export class ScreenshotStore {
         );
       }
       if (!this.writtenInlineIds.has(screenshot.id)) {
-        await this.writeInlineImage(screenshot.id, screenshot.base64);
+        await this.writeInlineImage(screenshot.id, encoded.dataUri);
         this.writtenInlineIds.add(screenshot.id);
       }
-      return screenshot.markPersistedInline(this.reportPath);
+      return screenshot.markPersistedInline(this.reportPath, encoded.format);
     }
 
     if (!fileRef) {
@@ -183,6 +192,7 @@ export class ScreenshotStore {
   private async persistToSharedFileIfNeeded(
     screenshot: ScreenshotItem,
     options: {
+      encoded: EncodedScreenshot;
       markAsPersisted: boolean;
     },
   ): Promise<ScreenshotRef> {
@@ -196,23 +206,54 @@ export class ScreenshotStore {
       mkdirSync(screenshotsDir, { recursive: true });
     }
 
-    const relativePath = `./screenshots/${screenshot.id}.${screenshot.extension}`;
+    const { encoded } = options;
+    const relativePath = `./screenshots/${screenshot.id}.${encoded.format}`;
     const absolutePath = join(
       screenshotsDir,
-      `${screenshot.id}.${screenshot.extension}`,
+      `${screenshot.id}.${encoded.format}`,
     );
 
     if (!this.writtenFileIds.has(screenshot.id)) {
-      const buffer = Buffer.from(screenshot.rawBase64, 'base64');
-      await writeFileAsync(absolutePath, buffer);
+      await writeFileAsync(absolutePath, encoded.buffer);
       this.writtenFileIds.add(screenshot.id);
     }
 
     if (options.markAsPersisted) {
-      return screenshot.markPersistedToPath(relativePath, absolutePath);
+      return screenshot.markPersistedToPath(
+        relativePath,
+        absolutePath,
+        encoded.format,
+      );
     }
 
-    return screenshot.registerPersistedFileCopy(relativePath, absolutePath);
+    return screenshot.registerPersistedFileCopy(
+      relativePath,
+      absolutePath,
+      encoded.format,
+    );
+  }
+
+  private async encodeScreenshot(
+    screenshot: ScreenshotItem,
+  ): Promise<EncodedScreenshot> {
+    const sourceBuffer = Buffer.from(screenshot.rawBase64, 'base64');
+    if (this.imageFormat === 'original') {
+      return {
+        buffer: sourceBuffer,
+        dataUri: screenshot.base64,
+        format: screenshot.format,
+      };
+    }
+
+    const buffer = await convertImgBufferToJpeg(
+      sourceBuffer,
+      this.imageQuality,
+    );
+    return {
+      buffer,
+      dataUri: `data:image/jpeg;base64,${buffer.toString('base64')}`,
+      format: 'jpeg',
+    };
   }
 
   loadBase64(refInput: unknown): string {
@@ -244,4 +285,10 @@ export class ScreenshotStore {
     this.writtenInlineIds.clear();
     this.writtenFileIds.clear();
   }
+}
+
+interface EncodedScreenshot {
+  buffer: Buffer;
+  dataUri: string;
+  format: 'png' | 'jpeg';
 }

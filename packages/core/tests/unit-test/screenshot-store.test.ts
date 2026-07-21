@@ -13,6 +13,8 @@ import { ScreenshotItem } from '../../src/screenshot-item';
 
 describe('ScreenshotStore', () => {
   const pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA';
+  const validPngBase64 =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   let tmpRoot: string;
 
   beforeEach(() => {
@@ -134,6 +136,31 @@ describe('ScreenshotStore', () => {
     const ref = await store.persist(item);
     expect(ref.storage).toBe('inline');
     expect(existsSync(join(screenshotsDir, `${item.id}.png`))).toBe(true);
+  });
+
+  it('encodes report screenshots as JPEG with the configured quality', async () => {
+    const reportPath = join(tmpRoot, 'index.html');
+    const screenshotsDir = join(tmpRoot, 'screenshots');
+    const item = ScreenshotItem.create(validPngBase64, 100);
+    const store = new ScreenshotStore({
+      mode: 'directory',
+      reportPath,
+      screenshotsDir,
+      imageFormat: 'jpeg',
+      imageQuality: 55,
+    });
+
+    const ref = await store.persist(item);
+    const imagePath = join(screenshotsDir, `${item.id}.jpeg`);
+    expect(ref).toMatchObject({
+      mimeType: 'image/jpeg',
+      path: `./screenshots/${item.id}.jpeg`,
+    });
+    expect(existsSync(imagePath)).toBe(true);
+    expect(readFileSync(imagePath).subarray(0, 2)).toEqual(
+      Buffer.from([0xff, 0xd8]),
+    );
+    expect(store.loadBase64(ref)).toContain('data:image/jpeg;base64,');
   });
   it('throws on non-ScreenshotRef inputs', () => {
     const reportPath = join(tmpRoot, 'invalid-ref.html');

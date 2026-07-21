@@ -75,6 +75,30 @@ function createExecution(
   });
 }
 
+function createActionExecution(
+  actions: Array<{ action: string; screenshot: ScreenshotItem }>,
+): ExecutionDump {
+  return new ExecutionDump({
+    id: `action-exec-${++execCounter}`,
+    logTime: Date.now(),
+    name: 'action execution',
+    tasks: actions.map(({ action, screenshot }, index) => ({
+      taskId: `action-task-${index}`,
+      type: 'Action Space' as const,
+      subType: action,
+      param: {},
+      uiContext: {
+        screenshot,
+        shotSize: { width: 100, height: 100 },
+        shrunkShotToLogicalRatio: 1,
+      },
+      executor: async () => undefined,
+      recorder: [],
+      status: 'finished' as const,
+    })),
+  });
+}
+
 /**
  * Incrementally build an execution by adding a new screenshot each round.
  */
@@ -139,6 +163,79 @@ describe('ReportGenerator — append-only model', () => {
         expect(html).toContain(`data-screenshot-mode="${mode}"`);
       },
     );
+  });
+
+  describe('report screenshot policy', () => {
+    it('rejects invalid report screenshot and image options', () => {
+      expect(
+        () =>
+          new ReportGenerator({
+            reportPath: join(tmpDir, 'invalid-filter.html'),
+            screenshotMode: 'inline',
+            screenshotFilter: { mode: 'actions', actions: [] },
+          }),
+      ).toThrow('requires non-empty action names');
+      expect(
+        () =>
+          new ReportGenerator({
+            reportPath: join(tmpDir, 'invalid-quality.html'),
+            screenshotMode: 'inline',
+            imageFormat: 'jpeg',
+            imageQuality: 0,
+          }),
+      ).toThrow('integer between 1 and 100');
+    });
+
+    it('keeps screenshots only for selected action subtypes', async () => {
+      const reportPath = join(tmpDir, 'tap-only.html');
+      const tapScreenshot = ScreenshotItem.create(fakeBase64(100), Date.now());
+      const inputScreenshot = ScreenshotItem.create(
+        fakeBase64(120),
+        Date.now(),
+      );
+      const generator = new ReportGenerator({
+        reportPath,
+        screenshotMode: 'inline',
+        screenshotFilter: { mode: 'actions', actions: ['Tap'] },
+        autoPrint: false,
+      });
+
+      generator.onExecutionUpdate(
+        createActionExecution([
+          { action: 'Tap', screenshot: tapScreenshot },
+          { action: 'Input', screenshot: inputScreenshot },
+        ]),
+        defaultReportMeta,
+      );
+      await generator.finalize();
+
+      const html = readFileSync(reportPath, 'utf-8');
+      const images = parseImageScripts(html);
+      expect(images[tapScreenshot.id]).toBeDefined();
+      expect(images[inputScreenshot.id]).toBeUndefined();
+      expect(html).not.toContain(inputScreenshot.id);
+    });
+
+    it('supports reports without screenshots', async () => {
+      const reportPath = join(tmpDir, 'no-screenshots.html');
+      const screenshot = ScreenshotItem.create(fakeBase64(100), Date.now());
+      const generator = new ReportGenerator({
+        reportPath,
+        screenshotMode: 'inline',
+        screenshotFilter: { mode: 'none' },
+        autoPrint: false,
+      });
+
+      generator.onExecutionUpdate(
+        createActionExecution([{ action: 'Tap', screenshot }]),
+        defaultReportMeta,
+      );
+      await generator.finalize();
+
+      const html = readFileSync(reportPath, 'utf-8');
+      expect(Object.keys(parseImageScripts(html))).not.toContain(screenshot.id);
+      expect(html).not.toContain(screenshot.id);
+    });
   });
 
   describe('inline mode — append-only strategy', () => {

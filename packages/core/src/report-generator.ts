@@ -28,10 +28,13 @@ import {
 } from './dump/html-utils';
 import { ScreenshotStore } from './dump/screenshot-store';
 import {
-  type ExecutionDump,
+  ExecutionDump,
+  type ExecutionTask,
   ReportActionDump,
   type ReportAttributes,
+  type ReportImageFormat,
   type ReportMeta,
+  type ReportScreenshotFilter,
   type ScreenshotMode,
 } from './types';
 import { getReportTpl } from './utils';
@@ -79,17 +82,94 @@ export const nullReportGenerator: IReportGenerator = {
 export function assertReportGenerationOptions(opts: {
   generateReport?: boolean;
   persistExecutionDump?: boolean;
+  screenshotFilter?: ReportScreenshotFilter;
+  imageFormat?: ReportImageFormat;
+  imageQuality?: number;
 }): void {
   if (opts.generateReport === false && opts.persistExecutionDump === true) {
     throw new Error(
       'persistExecutionDump cannot be true when generateReport is false',
     );
   }
+  if (
+    opts.imageQuality !== undefined &&
+    (!Number.isInteger(opts.imageQuality) ||
+      opts.imageQuality < 1 ||
+      opts.imageQuality > 100)
+  ) {
+    throw new Error('reportImageQuality must be an integer between 1 and 100');
+  }
+  if (
+    opts.imageFormat !== undefined &&
+    opts.imageFormat !== 'original' &&
+    opts.imageFormat !== 'jpeg'
+  ) {
+    throw new Error('reportImageFormat must be original or jpeg');
+  }
+  assertScreenshotFilter(opts.screenshotFilter);
+}
+
+function assertScreenshotFilter(filter?: ReportScreenshotFilter): void {
+  if (!filter) return;
+  if (filter.mode === 'all' || filter.mode === 'none') return;
+  if (
+    filter.mode !== 'actions' ||
+    !Array.isArray(filter.actions) ||
+    filter.actions.length === 0 ||
+    filter.actions.some(
+      (action) => typeof action !== 'string' || action.trim().length === 0,
+    )
+  ) {
+    throw new Error(
+      'reportScreenshotFilter actions mode requires non-empty action names',
+    );
+  }
+}
+
+function withoutTaskScreenshots(task: ExecutionTask): ExecutionTask {
+  return {
+    ...task,
+    ...(task.uiContext
+      ? {
+          uiContext: {
+            ...task.uiContext,
+            screenshot: undefined,
+            screenshotSequence: undefined,
+          } as unknown as ExecutionTask['uiContext'],
+        }
+      : {}),
+    ...(task.recorder
+      ? {
+          recorder: task.recorder.map((record) => ({
+            ...record,
+            screenshot: undefined,
+          })),
+        }
+      : {}),
+  };
+}
+
+function filterExecutionScreenshots(
+  execution: ExecutionDump,
+  filter: ReportScreenshotFilter,
+): ExecutionDump {
+  if (filter.mode === 'all') return execution;
+  const actions =
+    filter.mode === 'actions' ? new Set(filter.actions) : new Set<string>();
+  return new ExecutionDump({
+    ...execution.toJSON(),
+    tasks: execution.tasks.map((task) =>
+      task.type === 'Action Space' && task.subType && actions.has(task.subType)
+        ? task
+        : withoutTaskScreenshots(task),
+    ),
+  });
 }
 
 export class ReportGenerator implements IReportGenerator {
   private reportPath: string;
   private screenshotMode: ScreenshotMode;
+  private screenshotFilter: ReportScreenshotFilter;
   private shouldPersistExecutionDump: boolean;
   private autoPrint: boolean;
   private firstWriteDone = false;
@@ -122,9 +202,18 @@ export class ReportGenerator implements IReportGenerator {
     persistExecutionDump?: boolean;
     autoPrint?: boolean;
     reuseExistingReport?: boolean;
+    screenshotFilter?: ReportScreenshotFilter;
+    imageFormat?: ReportImageFormat;
+    imageQuality?: number;
   }) {
+    assertReportGenerationOptions({
+      screenshotFilter: options.screenshotFilter,
+      imageFormat: options.imageFormat,
+      imageQuality: options.imageQuality,
+    });
     this.reportPath = options.reportPath;
     this.screenshotMode = options.screenshotMode;
+    this.screenshotFilter = options.screenshotFilter ?? { mode: 'all' };
     this.shouldPersistExecutionDump = options.persistExecutionDump ?? false;
     this.autoPrint = options.autoPrint ?? true;
     this.reportStreamId = uuid();
@@ -139,6 +228,8 @@ export class ReportGenerator implements IReportGenerator {
         );
       },
       alsoWriteFileCopy: this.shouldPersistExecutionDump,
+      imageFormat: options.imageFormat,
+      imageQuality: options.imageQuality,
     });
     if (options.reuseExistingReport) {
       this.hydrateStateFromExistingReport();
@@ -153,6 +244,9 @@ export class ReportGenerator implements IReportGenerator {
       outputFormat?: 'single-html' | 'html-and-external-assets';
       autoPrintReportMsg?: boolean;
       reuseExistingReport?: boolean;
+      screenshotFilter?: ReportScreenshotFilter;
+      imageFormat?: ReportImageFormat;
+      imageQuality?: number;
     },
   ): IReportGenerator {
     assertReportGenerationOptions(opts);
@@ -177,6 +271,9 @@ export class ReportGenerator implements IReportGenerator {
       persistExecutionDump: opts.persistExecutionDump,
       autoPrint: opts.autoPrintReportMsg,
       reuseExistingReport: opts.reuseExistingReport,
+      screenshotFilter: opts.screenshotFilter,
+      imageFormat: opts.imageFormat,
+      imageQuality: opts.imageQuality,
     });
   }
 
@@ -185,13 +282,20 @@ export class ReportGenerator implements IReportGenerator {
     reportMeta: ReportMeta,
     attributes?: ReportAttributes,
   ): void {
-    this.lastExecution = execution;
+    const reportExecution = filterExecutionScreenshots(
+      execution,
+      this.screenshotFilter,
+    );
+    this.lastExecution = reportExecution;
     this.lastReportMeta = reportMeta;
-    this.executionsByKey.set(this.getExecutionCommentKey(execution), execution);
+    this.executionsByKey.set(
+      this.getExecutionCommentKey(reportExecution),
+      reportExecution,
+    );
     this.mergeReportAttributes(attributes);
     this.writeQueue = this.writeQueue.then(async () => {
       if (this.destroyed) return;
-      await this.doWriteExecution(execution, reportMeta);
+      await this.doWriteExecution(reportExecution, reportMeta);
     });
   }
 
