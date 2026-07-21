@@ -39,6 +39,7 @@ describe('AdvancedSettingsModal', () => {
               replanningCycleLimit: 8,
               waitAfterAction: 500,
             },
+            reportOptions: {},
           },
         }),
       );
@@ -48,7 +49,7 @@ describe('AdvancedSettingsModal', () => {
       Array.from(container.querySelectorAll('input')).map(
         (input) => input.value,
       ),
-    ).toEqual(['8', '500', '']);
+    ).toEqual(['8', '500', '', '']);
     expect(container.textContent).toContain(
       'Applying settings disconnects the current target',
     );
@@ -64,6 +65,63 @@ describe('AdvancedSettingsModal', () => {
     expect(onApply).toHaveBeenCalledWith({
       schemaVersion: 1,
       agentOptions: {},
+      reportOptions: {},
+    });
+    await act(async () => root.unmount());
+  });
+
+  it('applies external assets, Tap screenshots, and JPEG quality', async () => {
+    const onApply = vi.fn(async () => undefined);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        createElement(AdvancedSettingsModal, {
+          onApply,
+          onClose: () => undefined,
+          open: true,
+          runtimeReady: false,
+          settings: {
+            schemaVersion: 1,
+            agentOptions: {},
+            reportOptions: {},
+          },
+        }),
+      );
+    });
+
+    const selects = container.querySelectorAll('select');
+    await act(async () => {
+      selects[0].value = 'html-and-external-assets';
+      selects[0].dispatchEvent(new Event('change', { bubbles: true }));
+      selects[1].value = 'actions';
+      selects[1].dispatchEvent(new Event('change', { bubbles: true }));
+      selects[2].value = 'jpeg';
+      selects[2].dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const quality = Array.from(
+      container.querySelectorAll('input[type="number"]'),
+    ).at(-1) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(quality, '65');
+      quality.dispatchEvent(new Event('input', { bubbles: true }));
+      getButton(container, 'Apply').click();
+      await Promise.resolve();
+    });
+
+    expect(onApply).toHaveBeenCalledWith({
+      schemaVersion: 1,
+      agentOptions: {},
+      reportOptions: {
+        outputFormat: 'html-and-external-assets',
+        screenshotFilter: { mode: 'actions', actions: ['Tap'] },
+        imageFormat: 'jpeg',
+        imageQuality: 65,
+      },
     });
     await act(async () => root.unmount());
   });

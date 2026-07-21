@@ -1,5 +1,6 @@
 import {
   type StudioAgentOptionsV1,
+  type StudioReportOptionsV1,
   type StudioRuntimeSettingsV1,
   normalizeStudioRuntimeSettings,
 } from '@shared/advanced-settings';
@@ -18,6 +19,23 @@ type NumericAgentOption =
   | 'screenshotShrinkFactor'
   | 'waitAfterAction';
 
+const REPORT_ACTIONS = [
+  'Tap',
+  'RightClick',
+  'DoubleClick',
+  'Hover',
+  'Input',
+  'KeyboardPress',
+  'Scroll',
+  'DragAndDrop',
+  'LongPress',
+  'Swipe',
+  'ClearInput',
+  'CursorMove',
+  'Pinch',
+  'Sleep',
+] as const;
+
 function optionalNumber(value: string): number | undefined {
   return value.trim() ? Number(value) : undefined;
 }
@@ -30,12 +48,25 @@ export function AdvancedSettingsModal({
   settings,
 }: AdvancedSettingsModalProps) {
   const [draft, setDraft] = useState<StudioAgentOptionsV1>({});
+  const [reportDraft, setReportDraft] = useState<StudioReportOptionsV1>({});
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    const reportOptions = settings.reportOptions ?? {};
     setDraft({ ...settings.agentOptions });
+    setReportDraft({
+      ...reportOptions,
+      ...(reportOptions.screenshotFilter?.mode === 'actions'
+        ? {
+            screenshotFilter: {
+              mode: 'actions',
+              actions: [...reportOptions.screenshotFilter.actions],
+            },
+          }
+        : {}),
+    });
     setApplying(false);
     setError(null);
   }, [open, settings]);
@@ -66,6 +97,7 @@ export function AdvancedSettingsModal({
       const normalized = normalizeStudioRuntimeSettings({
         schemaVersion: 1,
         agentOptions: draft,
+        reportOptions: reportDraft,
       });
       await onApply(normalized);
     } catch (applyError) {
@@ -79,6 +111,10 @@ export function AdvancedSettingsModal({
 
   const numberInputClass =
     'box-border h-[34px] w-full rounded-[6px] border border-border-control bg-surface-elevated px-[10px] text-[13px] text-text-primary outline-none focus:border-brand';
+  const selectClass = `${numberInputClass} cursor-pointer`;
+  const screenshotFilter = reportDraft.screenshotFilter ?? { mode: 'all' };
+  const selectedActions =
+    screenshotFilter.mode === 'actions' ? screenshotFilter.actions : [];
 
   return (
     <div
@@ -156,6 +192,135 @@ export function AdvancedSettingsModal({
             />
           </label>
 
+          <h3 className="col-span-2 m-0 border-t border-divider pt-[16px] text-[13px] font-semibold text-text-primary">
+            Report
+          </h3>
+          <label className="flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
+            Output format
+            <select
+              className={selectClass}
+              onChange={(event) => {
+                setReportDraft((current) => ({
+                  ...current,
+                  outputFormat: event.target.value as NonNullable<
+                    StudioReportOptionsV1['outputFormat']
+                  >,
+                }));
+                setError(null);
+              }}
+              value={reportDraft.outputFormat ?? 'single-html'}
+            >
+              <option value="single-html">Single HTML</option>
+              <option value="html-and-external-assets">
+                HTML and external assets
+              </option>
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
+            Screenshot filter
+            <select
+              className={selectClass}
+              onChange={(event) => {
+                const mode = event.target.value;
+                setReportDraft((current) => ({
+                  ...current,
+                  screenshotFilter:
+                    mode === 'actions'
+                      ? { mode: 'actions', actions: ['Tap'] }
+                      : { mode: mode as 'all' | 'none' },
+                }));
+                setError(null);
+              }}
+              value={screenshotFilter.mode}
+            >
+              <option value="all">All screenshots</option>
+              <option value="actions">Selected actions</option>
+              <option value="none">No screenshots</option>
+            </select>
+          </label>
+
+          {screenshotFilter.mode === 'actions' ? (
+            <fieldset className="col-span-2 m-0 grid grid-cols-3 gap-[8px] rounded-[6px] border border-border-control p-[10px]">
+              <legend className="px-[4px] text-[12px] text-text-secondary">
+                Actions with screenshots
+              </legend>
+              {REPORT_ACTIONS.map((action) => (
+                <label
+                  className="flex min-w-0 items-center gap-[6px] text-[12px] text-text-primary"
+                  key={action}
+                >
+                  <input
+                    checked={selectedActions.includes(action)}
+                    onChange={(event) => {
+                      setReportDraft((current) => {
+                        const currentFilter = current.screenshotFilter;
+                        const actions =
+                          currentFilter?.mode === 'actions'
+                            ? currentFilter.actions
+                            : [];
+                        return {
+                          ...current,
+                          screenshotFilter: {
+                            mode: 'actions',
+                            actions: event.target.checked
+                              ? [...actions, action]
+                              : actions.filter((item) => item !== action),
+                          },
+                        };
+                      });
+                      setError(null);
+                    }}
+                    type="checkbox"
+                  />
+                  {action}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+
+          <label className="flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
+            Report image format
+            <select
+              className={selectClass}
+              onChange={(event) => {
+                const imageFormat = event.target.value as NonNullable<
+                  StudioReportOptionsV1['imageFormat']
+                >;
+                setReportDraft((current) => ({
+                  ...current,
+                  imageFormat,
+                  ...(imageFormat === 'original'
+                    ? { imageQuality: undefined }
+                    : {}),
+                }));
+                setError(null);
+              }}
+              value={reportDraft.imageFormat ?? 'original'}
+            >
+              <option value="original">Preserve original</option>
+              <option value="jpeg">JPEG</option>
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
+            JPEG quality
+            <input
+              className={numberInputClass}
+              disabled={(reportDraft.imageFormat ?? 'original') !== 'jpeg'}
+              max={100}
+              min={1}
+              onChange={(event) => {
+                setReportDraft((current) => ({
+                  ...current,
+                  imageQuality: optionalNumber(event.target.value),
+                }));
+                setError(null);
+              }}
+              placeholder="80"
+              step={1}
+              type="number"
+              value={reportDraft.imageQuality ?? ''}
+            />
+          </label>
           <label className="col-span-2 flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
             AI action context
             <textarea
@@ -193,6 +358,7 @@ export function AdvancedSettingsModal({
             disabled={applying}
             onClick={() => {
               setDraft({});
+              setReportDraft({});
               setError(null);
             }}
             type="button"

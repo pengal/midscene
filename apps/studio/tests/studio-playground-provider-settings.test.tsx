@@ -99,12 +99,22 @@ describe('StudioPlaygroundProvider advanced settings', () => {
     expect(getPlaygroundBootstrap).toHaveBeenCalledWith({
       schemaVersion: 1,
       agentOptions: { waitAfterAction: 350 },
+      reportOptions: {},
     });
     expect(latestContext?.phase).toBe('booting');
 
     const nextSettings = {
       schemaVersion: 1 as const,
       agentOptions: { waitAfterAction: 900 },
+      reportOptions: {
+        outputFormat: 'html-and-external-assets' as const,
+        screenshotFilter: {
+          mode: 'actions' as const,
+          actions: ['Tap'],
+        },
+        imageFormat: 'jpeg' as const,
+        imageQuality: 70,
+      },
     };
     await act(async () => {
       await latestContext?.applyRuntimeSettings(nextSettings);

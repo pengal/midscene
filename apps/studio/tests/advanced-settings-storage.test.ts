@@ -15,11 +15,23 @@ describe('advanced settings storage', () => {
     saveAdvancedSettings({
       schemaVersion: 1,
       agentOptions: { waitAfterAction: 900 },
+      reportOptions: {
+        outputFormat: 'html-and-external-assets',
+        screenshotFilter: { mode: 'actions', actions: ['Tap'] },
+        imageFormat: 'jpeg',
+        imageQuality: 70,
+      },
     });
 
     expect(loadAdvancedSettings()).toEqual({
       schemaVersion: 1,
       agentOptions: { waitAfterAction: 900 },
+      reportOptions: {
+        outputFormat: 'html-and-external-assets',
+        screenshotFilter: { mode: 'actions', actions: ['Tap'] },
+        imageFormat: 'jpeg',
+        imageQuality: 70,
+      },
     });
   });
 
@@ -30,6 +42,7 @@ describe('advanced settings storage', () => {
     expect(loadAdvancedSettings()).toEqual({
       schemaVersion: 1,
       agentOptions: {},
+      reportOptions: {},
     });
     expect(warn).toHaveBeenCalledTimes(1);
   });

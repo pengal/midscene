@@ -110,11 +110,31 @@ const withAgentOptions = (
 
 const settingsFromResolvedAgentOptions = (
   options: Readonly<StudioResolvedAgentOptionsV1>,
-) =>
-  normalizeStudioRuntimeSettings({
+) => {
+  const {
+    outputFormat,
+    reportImageFormat,
+    reportImageQuality,
+    reportScreenshotFilter,
+    ...agentOptions
+  } = options;
+  return normalizeStudioRuntimeSettings({
     schemaVersion: 1,
-    agentOptions: options,
+    agentOptions,
+    reportOptions: {
+      outputFormat,
+      imageFormat: reportImageFormat,
+      imageQuality: reportImageQuality,
+      screenshotFilter:
+        reportScreenshotFilter?.mode === 'actions'
+          ? {
+              mode: 'actions',
+              actions: [...reportScreenshotFilter.actions],
+            }
+          : reportScreenshotFilter,
+    },
   });
+};
 
 const resolvePackageRootDir = (packageName: string): string =>
   path.resolve(path.dirname(require.resolve(packageName)), '..', '..');

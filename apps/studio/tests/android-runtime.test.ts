@@ -204,6 +204,10 @@ describe('playground runtime bootstrap', () => {
       agentOptions: {
         screenshotShrinkFactor: 3,
         waitAfterAction: 650,
+        outputFormat: 'html-and-external-assets',
+        reportScreenshotFilter: { mode: 'actions', actions: ['Tap'] },
+        reportImageFormat: 'jpeg',
+        reportImageQuality: 65,
       },
       loadModules: async () =>
         ({
@@ -248,6 +252,10 @@ describe('playground runtime bootstrap', () => {
     const agentOptions = {
       screenshotShrinkFactor: 3,
       waitAfterAction: 650,
+      outputFormat: 'html-and-external-assets',
+      reportScreenshotFilter: { mode: 'actions', actions: ['Tap'] },
+      reportImageFormat: 'jpeg',
+      reportImageQuality: 65,
     };
     expect(androidPrepare).toHaveBeenCalledWith({
       agentOptions,

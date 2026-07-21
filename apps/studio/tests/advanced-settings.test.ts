@@ -10,10 +10,36 @@ describe('Studio advanced settings', () => {
     expect(normalizeStudioRuntimeSettings(undefined)).toEqual({
       schemaVersion: 1,
       agentOptions: {},
+      reportOptions: {},
     });
     expect(normalizeStudioRuntimeSettings({})).toEqual({
       schemaVersion: 1,
       agentOptions: {},
+      reportOptions: {},
+    });
+  });
+
+  it('accepts and maps report output, screenshot filtering, and image encoding', () => {
+    const settings = normalizeStudioRuntimeSettings({
+      schemaVersion: 1,
+      agentOptions: {},
+      reportOptions: {
+        outputFormat: 'html-and-external-assets',
+        screenshotFilter: { mode: 'actions', actions: ['Tap', 'Tap'] },
+        imageFormat: 'jpeg',
+        imageQuality: 65,
+      },
+    });
+
+    expect(settings.reportOptions.screenshotFilter).toEqual({
+      mode: 'actions',
+      actions: ['Tap'],
+    });
+    expect(resolveStudioAgentOptions(settings)).toEqual({
+      outputFormat: 'html-and-external-assets',
+      reportScreenshotFilter: { mode: 'actions', actions: ['Tap'] },
+      reportImageFormat: 'jpeg',
+      reportImageQuality: 65,
     });
   });
 
@@ -45,6 +71,12 @@ describe('Studio advanced settings', () => {
     { agentOptions: { waitAfterAction: Number.POSITIVE_INFINITY } },
     { agentOptions: { screenshotShrinkFactor: 0.5 } },
     { agentOptions: { aiActContext: 'x'.repeat(20_001) } },
+    { reportOptions: [] },
+    { reportOptions: { outputFormat: 'pdf' } },
+    { reportOptions: { screenshotFilter: { mode: 'actions', actions: [] } } },
+    { reportOptions: { screenshotFilter: { mode: 'all', actions: ['Tap'] } } },
+    { reportOptions: { imageFormat: 'webp' } },
+    { reportOptions: { imageQuality: 0 } },
   ])('rejects invalid payload %#', (input) => {
     expect(() => normalizeStudioRuntimeSettings(input)).toThrow();
   });
