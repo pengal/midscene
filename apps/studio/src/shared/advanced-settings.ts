@@ -165,7 +165,7 @@ function assertKnownKeys(
 function optionalNumber(
   value: unknown,
   label: string,
-  { integer, min, max }: { integer?: boolean; min: number; max: number },
+  { integer, min, max }: { integer?: boolean; min: number; max?: number },
 ): number | undefined {
   if (value === undefined) return undefined;
   if (
@@ -173,10 +173,14 @@ function optionalNumber(
     !Number.isFinite(value) ||
     (integer && !Number.isInteger(value)) ||
     value < min ||
-    value > max
+    (max !== undefined && value > max)
   ) {
     const type = integer ? 'an integer' : 'a finite number';
-    throw new Error(`${label} must be ${type} between ${min} and ${max}`);
+    const range =
+      max === undefined
+        ? `greater than or equal to ${min}`
+        : `between ${min} and ${max}`;
+    throw new Error(`${label} must be ${type} ${range}`);
   }
   return value;
 }
@@ -204,7 +208,7 @@ function normalizeAgentOptions(input: unknown): StudioAgentOptionsV1 {
   const screenshotShrinkFactor = optionalNumber(
     input.screenshotShrinkFactor,
     'screenshotShrinkFactor',
-    { min: 1, max: 20 },
+    { min: 1 },
   );
   const waitAfterAction = optionalNumber(
     input.waitAfterAction,

@@ -180,7 +180,6 @@ export function AdvancedSettingsModal({
             Screenshot shrink factor
             <input
               className={numberInputClass}
-              max={20}
               min={1}
               onChange={(event) =>
                 setNumericOption('screenshotShrinkFactor', event.target.value)

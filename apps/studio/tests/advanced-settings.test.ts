@@ -58,6 +58,14 @@ describe('Studio advanced settings', () => {
     expect(resolveStudioAgentOptions(settings)).not.toBe(settings.agentOptions);
   });
 
+  it('accepts screenshot shrink factors above 20 like Core', () => {
+    expect(
+      normalizeStudioRuntimeSettings({
+        agentOptions: { screenshotShrinkFactor: 21 },
+      }).agentOptions.screenshotShrinkFactor,
+    ).toBe(21);
+  });
+
   it.each([
     null,
     [],
@@ -70,6 +78,7 @@ describe('Studio advanced settings', () => {
     { agentOptions: { waitAfterAction: Number.NaN } },
     { agentOptions: { waitAfterAction: Number.POSITIVE_INFINITY } },
     { agentOptions: { screenshotShrinkFactor: 0.5 } },
+    { agentOptions: { screenshotShrinkFactor: Number.POSITIVE_INFINITY } },
     { agentOptions: { aiActContext: 'x'.repeat(20_001) } },
     { reportOptions: [] },
     { reportOptions: { outputFormat: 'pdf' } },
