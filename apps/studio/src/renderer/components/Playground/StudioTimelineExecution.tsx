@@ -1,6 +1,7 @@
 import { PlaygroundConversationPanel } from '@midscene/playground-app';
 import type {
   ExternalRunRequest,
+  FormValue,
   PlaygroundExecutionStatus,
   UniversalPlaygroundConfig,
 } from '@midscene/visualizer';
@@ -142,7 +143,7 @@ export function createStudioTimelineConfig(
     executionScopeKey?: string | null;
     hidePromptInput?: boolean;
     inputActions?: ReactNode;
-    onBeforeExecutionStart?: () => Promise<void> | void;
+    onBeforeExecutionStart?: (value: FormValue) => Promise<void> | void;
     onExecutionStatusChange?: (status: PlaygroundExecutionStatus) => void;
     showClearButton?: boolean;
     storageNamespace?: string;

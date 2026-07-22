@@ -215,6 +215,9 @@ export function UniversalPlayground({
   );
 
   // Use execution hook
+  const [executionOutcome, setExecutionOutcome] = useState<
+    'success' | 'error' | 'stopped'
+  >();
   const {
     handleRun: executeAction,
     handleStop,
@@ -233,6 +236,7 @@ export function UniversalPlayground({
     currentRunningIdRef,
     interruptedFlagRef,
     deviceType: componentConfig.deviceType,
+    onExecutionFinished: setExecutionOutcome,
   });
   const cancelCurrentExecutionRef = useRef(cancelCurrentExecution);
   const onExecutionStatusChangeRef = useRef(
@@ -258,12 +262,15 @@ export function UniversalPlayground({
   }, [componentConfig.onBeforeExecutionStart]);
 
   const prepareExecution = useCallback(
-    () =>
-      preparePlaygroundExecution({
+    (value: FormValue) => {
+      setExecutionOutcome(undefined);
+      return preparePlaygroundExecution({
         clearTimeline: clearInfoList,
         clearTimelineBeforeRun: componentConfig.clearTimelineBeforeRun,
         onBeforeExecutionStart: onBeforeExecutionStartRef.current,
-      }),
+        value,
+      });
+    },
     [clearInfoList, componentConfig.clearTimelineBeforeRun],
   );
 
@@ -271,9 +278,16 @@ export function UniversalPlayground({
     componentConfig.onExecutionStatusChange?.({
       running: loading,
       stoppable: canStop,
+      outcome: loading ? undefined : executionOutcome,
       stop: handleStop,
     });
-  }, [canStop, componentConfig.onExecutionStatusChange, handleStop, loading]);
+  }, [
+    canStop,
+    componentConfig.onExecutionStatusChange,
+    executionOutcome,
+    handleStop,
+    loading,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -312,7 +326,7 @@ export function UniversalPlayground({
   const handleFormRun = useCallback(async () => {
     try {
       const value = form.getFieldsValue() as FormValue;
-      await prepareExecution();
+      await prepareExecution(value);
       await executeAction(value);
     } catch (error) {
       notifyError(error, { title: 'Execution failed' });
@@ -346,7 +360,7 @@ export function UniversalPlayground({
       }
     }
     (async () => {
-      await prepareExecution();
+      await prepareExecution(request.value);
       await executeAction(request.value, {
         displayContent: request.displayContent,
         ...(request.reportDisplay

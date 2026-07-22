@@ -178,6 +178,7 @@ export interface UsePlaygroundExecutionOptions {
   currentRunningIdRef: React.MutableRefObject<number | null>;
   interruptedFlagRef: React.MutableRefObject<Record<number, boolean>>;
   deviceType?: string;
+  onExecutionFinished?: (outcome: 'success' | 'error' | 'stopped') => void;
 }
 
 export interface RunActionOptions {
@@ -210,6 +211,7 @@ export function usePlaygroundExecution(options: UsePlaygroundExecutionOptions) {
     currentRunningIdRef,
     interruptedFlagRef,
     deviceType,
+    onExecutionFinished,
   } = options;
   // Get execution options from environment config
   const {
@@ -405,6 +407,7 @@ export function usePlaygroundExecution(options: UsePlaygroundExecutionOptions) {
         return;
       }
 
+      onExecutionFinished?.(result.error ? 'error' : 'success');
       setLoading(false);
       currentRunningIdRef.current = null;
 
@@ -480,6 +483,7 @@ export function usePlaygroundExecution(options: UsePlaygroundExecutionOptions) {
       autoDismissKeyboard,
       keyboardDismissStrategy,
       alwaysRefreshScreenInfo,
+      onExecutionFinished,
     ],
   );
 
@@ -492,6 +496,7 @@ export function usePlaygroundExecution(options: UsePlaygroundExecutionOptions) {
 
       interruptedFlagRef.current[thisRunningId] = true;
       currentRunningIdRef.current = null;
+      onExecutionFinished?.('stopped');
       setLoading(false);
 
       const markStopped = (
@@ -620,6 +625,7 @@ export function usePlaygroundExecution(options: UsePlaygroundExecutionOptions) {
       replayCounter,
       setReplayCounter,
       deviceType,
+      onExecutionFinished,
     ],
   );
 

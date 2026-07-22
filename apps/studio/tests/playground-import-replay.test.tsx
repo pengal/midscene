@@ -228,6 +228,7 @@ async function renderReplayWithHeaderChange() {
 
 describe('Studio Playground imported replay', () => {
   beforeEach(() => {
+    window.localStorage.clear();
     mocks.latestExternalRunRequest = null;
     mocks.latestApiPlaygroundConfig = null;
     mocks.latestPlaygroundConfig = null;
@@ -242,6 +243,7 @@ describe('Studio Playground imported replay', () => {
         displayName: 'recording.md',
         type: 'markdown',
       })),
+      sendWeComCompletionNotification: vi.fn(async () => undefined),
     } as any;
   });
 
@@ -402,6 +404,20 @@ describe('Studio Playground imported replay', () => {
       },
     };
     const stop = vi.fn();
+    window.localStorage.setItem(
+      'midscene-studio.advanced-settings',
+      JSON.stringify({
+        schemaVersion: 1,
+        agentOptions: {},
+        reportOptions: {},
+        notificationOptions: {
+          enabled: true,
+          weComWebhookUrl:
+            'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key',
+          messageTemplate: 'Done {{executionName}}',
+        },
+      }),
+    );
     const { root } = await renderPlayground();
 
     await act(async () => {
@@ -433,12 +449,33 @@ describe('Studio Playground imported replay', () => {
     await act(async () => {
       mocks.latestReplayExecutionConfig.onExecutionStatusChange({
         running: false,
+        outcome: 'success',
         stop,
         stoppable: false,
       });
     });
 
     expect(mocks.latestReplayPanelProps.activeSessionId).toBeNull();
+    expect(
+      window.studioRuntime?.sendWeComCompletionNotification,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        executionName: 'Replay',
+        webhookUrl:
+          'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key',
+        messageTemplate: 'Done {{executionName}}',
+        result: '成功',
+        taskTitle: expect.any(String),
+      }),
+    );
+    const notificationRequest = vi.mocked(
+      window.studioRuntime!.sendWeComCompletionNotification,
+    ).mock.calls[0]?.[0];
+    expect(notificationRequest).toBeDefined();
+    if (!notificationRequest) throw new Error('Notification was not sent');
+    expect(
+      Array.from(notificationRequest.taskTitle).length,
+    ).toBeLessThanOrEqual(20);
 
     await act(async () => {
       root.unmount();
@@ -592,7 +629,9 @@ describe('Studio Playground imported replay', () => {
     });
 
     await act(async () => {
-      await mocks.latestReplayExecutionConfig.onBeforeExecutionStart();
+      await mocks.latestReplayExecutionConfig.onBeforeExecutionStart(
+        mocks.latestExternalRunRequest.value,
+      );
     });
 
     expect(stopPlayground).toHaveBeenCalledTimes(1);

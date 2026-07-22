@@ -1,15 +1,17 @@
-import type { ExternalRunRequest } from '../../types';
+import type { ExternalRunRequest, FormValue } from '../../types';
 
 export async function preparePlaygroundExecution({
   clearTimeline,
   clearTimelineBeforeRun = false,
   onBeforeExecutionStart,
+  value,
 }: {
   clearTimeline: () => Promise<void>;
   clearTimelineBeforeRun?: boolean;
-  onBeforeExecutionStart?: () => Promise<void> | void;
+  onBeforeExecutionStart?: (value: FormValue) => Promise<void> | void;
+  value: FormValue;
 }) {
-  await onBeforeExecutionStart?.();
+  await onBeforeExecutionStart?.(value);
   if (clearTimelineBeforeRun) {
     await clearTimeline();
   }

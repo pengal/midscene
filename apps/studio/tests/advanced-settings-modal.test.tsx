@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdvancedSettingsModal } from '../src/renderer/components/ShellLayout/AdvancedSettingsModal';
+import { DEFAULT_STUDIO_NOTIFICATION_TEMPLATE } from '../src/shared/advanced-settings';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -46,10 +47,20 @@ describe('AdvancedSettingsModal', () => {
     });
 
     expect(
-      Array.from(container.querySelectorAll('input')).map(
-        (input) => input.value,
-      ),
+      Array.from(
+        container.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+      ).map((input) => input.value),
     ).toEqual(['8', '500', '', '']);
+    expect(
+      container.querySelector<HTMLInputElement>(
+        'input[placeholder^="https://qyapi.weixin.qq.com"]',
+      )?.value,
+    ).toBe('');
+    expect(
+      Array.from(
+        container.querySelectorAll<HTMLTextAreaElement>('textarea'),
+      ).at(-1)?.value,
+    ).toBe(DEFAULT_STUDIO_NOTIFICATION_TEMPLATE);
     expect(container.textContent).toContain(
       'Applying settings disconnects the current target',
     );
@@ -66,6 +77,11 @@ describe('AdvancedSettingsModal', () => {
       schemaVersion: 1,
       agentOptions: {},
       reportOptions: {},
+      notificationOptions: {
+        enabled: true,
+        weComWebhookUrl: '',
+        messageTemplate: DEFAULT_STUDIO_NOTIFICATION_TEMPLATE,
+      },
     });
     await act(async () => root.unmount());
   });
@@ -121,6 +137,11 @@ describe('AdvancedSettingsModal', () => {
         screenshotFilter: { mode: 'actions', actions: ['Tap'] },
         imageFormat: 'jpeg',
         imageQuality: 65,
+      },
+      notificationOptions: {
+        enabled: true,
+        weComWebhookUrl: '',
+        messageTemplate: DEFAULT_STUDIO_NOTIFICATION_TEMPLATE,
       },
     });
     await act(async () => root.unmount());

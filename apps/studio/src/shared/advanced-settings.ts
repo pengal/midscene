@@ -17,6 +17,29 @@ export interface StudioReportOptionsV1 {
   imageQuality?: number;
 }
 
+export interface StudioNotificationOptionsV1 {
+  enabled?: boolean;
+  weComWebhookUrl?: string;
+  messageTemplate?: string;
+}
+
+export const DEFAULT_STUDIO_NOTIFICATION_TEMPLATE = [
+  '### Midscene Studio 执行完成',
+  '> 任务标题：{{taskTitle}}',
+  '> 运行结果：{{result}}',
+  '> 执行类型：{{executionName}}',
+  '> 完成时间：{{endedAt}}',
+  '> 执行耗时：{{duration}}',
+].join('\n');
+
+export const DEFAULT_STUDIO_NOTIFICATION_OPTIONS: Readonly<
+  Required<StudioNotificationOptionsV1>
+> = Object.freeze({
+  enabled: true,
+  weComWebhookUrl: '',
+  messageTemplate: DEFAULT_STUDIO_NOTIFICATION_TEMPLATE,
+});
+
 export interface StudioResolvedAgentOptionsV1 extends StudioAgentOptionsV1 {
   outputFormat?: StudioReportOptionsV1['outputFormat'];
   reportScreenshotFilter?: StudioReportScreenshotFilterV1;
@@ -28,12 +51,14 @@ export interface StudioRuntimeSettingsV1 {
   schemaVersion: 1;
   agentOptions: StudioAgentOptionsV1;
   reportOptions: StudioReportOptionsV1;
+  notificationOptions?: StudioNotificationOptionsV1;
 }
 
 const SETTINGS_KEYS = new Set([
   'schemaVersion',
   'agentOptions',
   'reportOptions',
+  'notificationOptions',
 ]);
 const AGENT_OPTION_KEYS = new Set([
   'aiActContext',
@@ -48,6 +73,11 @@ const REPORT_OPTION_KEYS = new Set([
   'imageQuality',
 ]);
 const SCREENSHOT_FILTER_KEYS = new Set(['mode', 'actions']);
+const NOTIFICATION_OPTION_KEYS = new Set([
+  'enabled',
+  'weComWebhookUrl',
+  'messageTemplate',
+]);
 
 export const EMPTY_STUDIO_RUNTIME_SETTINGS: Readonly<StudioRuntimeSettingsV1> =
   Object.freeze({
@@ -224,6 +254,66 @@ function normalizeAgentOptions(input: unknown): StudioAgentOptionsV1 {
   };
 }
 
+function normalizeNotificationOptions(
+  input: unknown,
+): StudioNotificationOptionsV1 | undefined {
+  if (input === undefined) return undefined;
+  assertPlainObject(input, 'notificationOptions');
+  assertKnownKeys(input, NOTIFICATION_OPTION_KEYS, 'notificationOptions');
+
+  if (input.enabled !== undefined && typeof input.enabled !== 'boolean') {
+    throw new Error('notificationOptions.enabled must be a boolean');
+  }
+  if (
+    input.weComWebhookUrl !== undefined &&
+    (typeof input.weComWebhookUrl !== 'string' ||
+      input.weComWebhookUrl.length > 2048)
+  ) {
+    throw new Error(
+      'notificationOptions.weComWebhookUrl must be a string with at most 2048 characters',
+    );
+  }
+
+  const weComWebhookUrl = input.weComWebhookUrl?.trim();
+  if (weComWebhookUrl) {
+    let url: URL;
+    try {
+      url = new URL(weComWebhookUrl);
+    } catch {
+      throw new Error(
+        'notificationOptions.weComWebhookUrl must be a valid URL',
+      );
+    }
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== 'qyapi.weixin.qq.com' ||
+      url.pathname !== '/cgi-bin/webhook/send' ||
+      !url.searchParams.get('key')
+    ) {
+      throw new Error(
+        'notificationOptions.weComWebhookUrl must be an enterprise WeChat bot webhook URL',
+      );
+    }
+  }
+  if (
+    input.messageTemplate !== undefined &&
+    (typeof input.messageTemplate !== 'string' ||
+      input.messageTemplate.length > 4000)
+  ) {
+    throw new Error(
+      'notificationOptions.messageTemplate must be a string with at most 4000 characters',
+    );
+  }
+
+  return {
+    ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+    ...(weComWebhookUrl !== undefined ? { weComWebhookUrl } : {}),
+    ...(input.messageTemplate !== undefined
+      ? { messageTemplate: input.messageTemplate }
+      : {}),
+  };
+}
+
 export function normalizeStudioRuntimeSettings(
   input: unknown,
 ): StudioRuntimeSettingsV1 {
@@ -245,6 +335,13 @@ export function normalizeStudioRuntimeSettings(
     schemaVersion: 1,
     agentOptions: normalizeAgentOptions(input.agentOptions),
     reportOptions: normalizeReportOptions(input.reportOptions),
+    ...(input.notificationOptions !== undefined
+      ? {
+          notificationOptions: normalizeNotificationOptions(
+            input.notificationOptions,
+          )!,
+        }
+      : {}),
   };
 }
 

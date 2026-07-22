@@ -7,15 +7,18 @@ import {
 describe('preparePlaygroundExecution', () => {
   it('clears the previous timeline after sibling execution cleanup', async () => {
     const events: string[] = [];
+    const value = { type: 'aiAct', prompt: 'Complete checkout' };
 
     await preparePlaygroundExecution({
       clearTimeline: async () => {
         events.push('clear');
       },
       clearTimelineBeforeRun: true,
-      onBeforeExecutionStart: async () => {
+      onBeforeExecutionStart: async (receivedValue) => {
+        expect(receivedValue).toEqual(value);
         events.push('before');
       },
+      value,
     });
 
     expect(events).toEqual(['before', 'clear']);
@@ -27,7 +30,10 @@ describe('preparePlaygroundExecution', () => {
     };
 
     await expect(
-      preparePlaygroundExecution({ clearTimeline }),
+      preparePlaygroundExecution({
+        clearTimeline,
+        value: { type: 'aiAct', prompt: 'Complete checkout' },
+      }),
     ).resolves.toBeUndefined();
   });
 });

@@ -1,5 +1,7 @@
 import {
+  DEFAULT_STUDIO_NOTIFICATION_OPTIONS,
   type StudioAgentOptionsV1,
+  type StudioNotificationOptionsV1,
   type StudioReportOptionsV1,
   type StudioRuntimeSettingsV1,
   normalizeStudioRuntimeSettings,
@@ -49,6 +51,10 @@ export function AdvancedSettingsModal({
 }: AdvancedSettingsModalProps) {
   const [draft, setDraft] = useState<StudioAgentOptionsV1>({});
   const [reportDraft, setReportDraft] = useState<StudioReportOptionsV1>({});
+  const [notificationDraft, setNotificationDraft] =
+    useState<StudioNotificationOptionsV1>({
+      ...DEFAULT_STUDIO_NOTIFICATION_OPTIONS,
+    });
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +72,10 @@ export function AdvancedSettingsModal({
             },
           }
         : {}),
+    });
+    setNotificationDraft({
+      ...DEFAULT_STUDIO_NOTIFICATION_OPTIONS,
+      ...settings.notificationOptions,
     });
     setApplying(false);
     setError(null);
@@ -98,6 +108,7 @@ export function AdvancedSettingsModal({
         schemaVersion: 1,
         agentOptions: draft,
         reportOptions: reportDraft,
+        notificationOptions: notificationDraft,
       });
       await onApply(normalized);
     } catch (applyError) {
@@ -338,6 +349,62 @@ export function AdvancedSettingsModal({
             />
           </label>
 
+          <h3 className="col-span-2 m-0 border-t border-divider pt-[16px] text-[13px] font-semibold text-text-primary">
+            Completion notification
+          </h3>
+          <label className="col-span-2 flex min-w-0 items-center gap-[8px] text-[12px] text-text-primary">
+            <input
+              checked={notificationDraft.enabled ?? true}
+              onChange={(event) => {
+                setNotificationDraft((current) => ({
+                  ...current,
+                  enabled: event.target.checked,
+                }));
+                setError(null);
+              }}
+              type="checkbox"
+            />
+            Send an enterprise WeChat message after each execution finishes
+          </label>
+          <label className="col-span-2 flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
+            Enterprise WeChat webhook URL
+            <input
+              className={numberInputClass}
+              disabled={notificationDraft.enabled === false}
+              maxLength={2048}
+              onChange={(event) => {
+                setNotificationDraft((current) => ({
+                  ...current,
+                  weComWebhookUrl: event.target.value,
+                }));
+                setError(null);
+              }}
+              placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY"
+              type="url"
+              value={notificationDraft.weComWebhookUrl ?? ''}
+            />
+          </label>
+          <label className="col-span-2 flex min-w-0 flex-col gap-[6px] text-[12px] text-text-secondary">
+            Message content template
+            <textarea
+              className="box-border h-[112px] w-full resize-y rounded-[6px] border border-border-control bg-surface-elevated p-[10px] font-mono text-[12px] leading-[18px] text-text-primary outline-none focus:border-brand"
+              disabled={notificationDraft.enabled === false}
+              maxLength={4000}
+              onChange={(event) => {
+                setNotificationDraft((current) => ({
+                  ...current,
+                  messageTemplate: event.target.value,
+                }));
+                setError(null);
+              }}
+              value={notificationDraft.messageTemplate ?? ''}
+            />
+            <span className="text-[11px] leading-[16px] text-text-tertiary">
+              Variables: {'{{taskTitle}}'}, {'{{result}}'},{' '}
+              {'{{executionName}}'}, {'{{endedAt}}'}, {'{{duration}}'}
+            </span>
+          </label>
+
           {runtimeReady ? (
             <p className="col-span-2 m-0 rounded-[6px] bg-surface-muted px-[10px] py-[8px] text-[12px] leading-[18px] text-text-secondary">
               Applying settings disconnects the current target and restarts the
@@ -358,6 +425,9 @@ export function AdvancedSettingsModal({
             onClick={() => {
               setDraft({});
               setReportDraft({});
+              setNotificationDraft({
+                ...DEFAULT_STUDIO_NOTIFICATION_OPTIONS,
+              });
               setError(null);
             }}
             type="button"

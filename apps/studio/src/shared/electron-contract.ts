@@ -42,6 +42,7 @@ export const IPC_CHANNELS = {
   describeRecorderUIEvents: 'studio:describe-recorder-ui-events',
   prepareRecorderMarkdownReplay: 'studio:prepare-recorder-markdown-replay',
   chooseReplayFile: 'studio:choose-replay-file',
+  sendWeComCompletionNotification: 'studio:send-wecom-completion-notification',
   // Auto-updater bridge — main owns the electron-updater state machine,
   // the renderer just renders it.
   updaterCheck: 'updater:check',
@@ -153,6 +154,16 @@ export type ChooseReplayFileResult =
       displayName: string;
     }
   | null;
+
+export interface SendWeComCompletionNotificationRequest {
+  webhookUrl: string;
+  messageTemplate: string;
+  executionName: string;
+  taskTitle: string;
+  result: string;
+  startedAt: number;
+  endedAt: number;
+}
 
 /** Generic bootstrap status for the multi-platform playground server. */
 export interface PlaygroundBootstrap {
@@ -303,4 +314,7 @@ export interface StudioRuntimeApi {
     request: PrepareRecorderMarkdownReplayRequest,
   ) => Promise<PrepareRecorderMarkdownReplayResult>;
   chooseReplayFile: () => Promise<ChooseReplayFileResult>;
+  sendWeComCompletionNotification: (
+    request: SendWeComCompletionNotificationRequest,
+  ) => Promise<void>;
 }

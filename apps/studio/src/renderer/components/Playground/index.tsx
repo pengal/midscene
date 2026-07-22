@@ -1,5 +1,6 @@
 import type {
   ExternalRunRequest,
+  FormValue,
   PlaygroundExecutionStatus,
 } from '@midscene/visualizer';
 import type { ReactNode } from 'react';
@@ -29,7 +30,7 @@ interface PlaygroundProps {
     title: ReactNode;
     actions?: ReactNode;
   }) => void;
-  onBeforeExecutionStart?: () => Promise<void> | void;
+  onBeforeExecutionStart?: (value: FormValue) => Promise<void> | void;
   onExecutionStatusChange?: (status: PlaygroundExecutionStatus) => void;
   playground?: ReturnType<typeof useStudioPlayground>;
 }

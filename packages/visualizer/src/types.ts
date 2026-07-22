@@ -423,6 +423,7 @@ export type ReportDownloadHandler = (
 export interface PlaygroundExecutionStatus {
   running: boolean;
   stoppable: boolean;
+  outcome?: 'success' | 'error' | 'stopped';
   stop: () => void | Promise<void>;
 }
 
@@ -498,7 +499,7 @@ export interface UniversalPlaygroundConfig {
    * use this to stop an existing execution in a sibling playground instance
    * before the backend receives the new request.
    */
-  onBeforeExecutionStart?: () => Promise<void> | void;
+  onBeforeExecutionStart?: (value: FormValue) => Promise<void> | void;
   onExecutionStatusChange?: (status: PlaygroundExecutionStatus) => void;
   /**
    * Optional host-provided header rendered above the execution message list.

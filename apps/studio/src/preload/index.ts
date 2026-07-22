@@ -75,6 +75,8 @@ const studioRuntimeApi: StudioRuntimeApi = {
   prepareRecorderMarkdownReplay: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.prepareRecorderMarkdownReplay, request),
   chooseReplayFile: () => ipcRenderer.invoke(IPC_CHANNELS.chooseReplayFile),
+  sendWeComCompletionNotification: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.sendWeComCompletionNotification, request),
 };
 
 const updaterApi: UpdaterApi = {

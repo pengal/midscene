@@ -43,6 +43,24 @@ describe('Studio advanced settings', () => {
     });
   });
 
+  it('accepts enterprise WeChat completion notification settings', () => {
+    const settings = normalizeStudioRuntimeSettings({
+      notificationOptions: {
+        enabled: true,
+        weComWebhookUrl:
+          'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key',
+        messageTemplate: 'Finished {{executionName}}',
+      },
+    });
+    expect(settings.notificationOptions).toEqual({
+      enabled: true,
+      weComWebhookUrl:
+        'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=test-key',
+      messageTemplate: 'Finished {{executionName}}',
+    });
+    expect(resolveStudioAgentOptions(settings)).toEqual({});
+  });
+
   it('accepts and resolves the V1 agent option whitelist', () => {
     const settings = normalizeStudioRuntimeSettings({
       schemaVersion: 1,
@@ -86,6 +104,10 @@ describe('Studio advanced settings', () => {
     { reportOptions: { screenshotFilter: { mode: 'all', actions: ['Tap'] } } },
     { reportOptions: { imageFormat: 'webp' } },
     { reportOptions: { imageQuality: 0 } },
+    { notificationOptions: [] },
+    { notificationOptions: { enabled: 'yes' } },
+    { notificationOptions: { weComWebhookUrl: 'https://example.com/hook' } },
+    { notificationOptions: { messageTemplate: 'x'.repeat(4001) } },
   ])('rejects invalid payload %#', (input) => {
     expect(() => normalizeStudioRuntimeSettings(input)).toThrow();
   });

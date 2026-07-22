@@ -22,6 +22,10 @@ import type {
 } from '../../recorder/types';
 import { StudioModeTab } from '../../recorder/types';
 import { useStudioRecorder } from '../../recorder/useStudioRecorder';
+import {
+  createStudioTaskTitle,
+  notifyStudioExecutionCompleted,
+} from '../../settings/completion-notification';
 import Playground from '../Playground';
 import {
   StudioTimelineExecution,
@@ -149,7 +153,7 @@ function ReplayExecutionPanel({
   actions?: ReactNode;
   executionScopeKey: string | null;
   externalRunRequest: StudioExternalRunRequest | null;
-  onBeforeExecutionStart?: () => Promise<void> | void;
+  onBeforeExecutionStart?: (value: FormValue) => Promise<void> | void;
   onExecutionStatusChange?: (status: PlaygroundExecutionStatus) => void;
   playground: ReturnType<typeof useStudioPlayground>;
   replayTitle: string;
@@ -299,6 +303,11 @@ export default function StudioModePanel({
   replayExecutionStatusRef.current = replayExecutionStatus;
   playgroundExecutionStatusRef.current = playgroundExecutionStatus;
   const replayExecutionWasRunningRef = useRef(false);
+  const replayExecutionStartedAtRef = useRef<number | null>(null);
+  const replayTaskTitleRef = useRef('Replay');
+  const playgroundExecutionWasRunningRef = useRef(false);
+  const playgroundExecutionStartedAtRef = useRef<number | null>(null);
+  const playgroundTaskTitleRef = useRef('API Playground');
   const lastKnownTargetRef = useRef<StudioRecorderTarget | null>(null);
   if (recorder.currentTarget) {
     lastKnownTargetRef.current = recorder.currentTarget;
@@ -359,6 +368,26 @@ export default function StudioModePanel({
       await status.stop();
     }
   }, []);
+  const prepareReplayExecution = useCallback(
+    async (value: FormValue) => {
+      replayTaskTitleRef.current = createStudioTaskTitle(
+        value.prompt,
+        'Replay',
+      );
+      await stopRunningTimelineExecution();
+    },
+    [stopRunningTimelineExecution],
+  );
+  const preparePlaygroundExecution = useCallback(
+    async (value: FormValue) => {
+      playgroundTaskTitleRef.current = createStudioTaskTitle(
+        value.prompt,
+        'API Playground',
+      );
+      await stopRunningTimelineExecution();
+    },
+    [stopRunningTimelineExecution],
+  );
   const replaySessions = useMemo(
     () =>
       filterStudioRecorderSessionsForTarget(
@@ -490,20 +519,65 @@ export default function StudioModePanel({
       setReplayExecutionStatus(status);
       if (status.running) {
         replayExecutionWasRunningRef.current = true;
+        replayExecutionStartedAtRef.current ??= Date.now();
         return;
       }
-      if (replayExecutionWasRunningRef.current) {
+      if (replayExecutionWasRunningRef.current && status.outcome) {
         replayExecutionWasRunningRef.current = false;
+        const startedAt = replayExecutionStartedAtRef.current;
+        replayExecutionStartedAtRef.current = null;
+        if (startedAt !== null) {
+          void notifyStudioExecutionCompleted(
+            'Replay',
+            replayTaskTitleRef.current,
+            status.outcome === 'success'
+              ? '成功'
+              : status.outcome === 'error'
+                ? '异常'
+                : '已停止',
+            startedAt,
+          ).catch((error) => {
+            message.error(
+              `Enterprise WeChat notification failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          });
+        }
         setReplayingSessionId(null);
       }
     },
-    [],
+    [message],
   );
   const handlePlaygroundExecutionStatusChange = useCallback(
     (status: PlaygroundExecutionStatus) => {
       setPlaygroundExecutionStatus(status);
+      if (status.running) {
+        playgroundExecutionWasRunningRef.current = true;
+        playgroundExecutionStartedAtRef.current ??= Date.now();
+        return;
+      }
+      if (playgroundExecutionWasRunningRef.current && status.outcome) {
+        playgroundExecutionWasRunningRef.current = false;
+        const startedAt = playgroundExecutionStartedAtRef.current;
+        playgroundExecutionStartedAtRef.current = null;
+        if (startedAt !== null) {
+          void notifyStudioExecutionCompleted(
+            'API Playground',
+            playgroundTaskTitleRef.current,
+            status.outcome === 'success'
+              ? '成功'
+              : status.outcome === 'error'
+                ? '异常'
+                : '已停止',
+            startedAt,
+          ).catch((error) => {
+            message.error(
+              `Enterprise WeChat notification failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          });
+        }
+      }
     },
-    [],
+    [message],
   );
   const handleDownloadReplaySession = useCallback(
     async (session: StudioRecordingSession) => {
@@ -623,6 +697,11 @@ export default function StudioModePanel({
     selectedReplaySessionIdRef.current = null;
     setSelectedReplaySessionId(null);
     replayExecutionWasRunningRef.current = false;
+    replayExecutionStartedAtRef.current = null;
+    replayTaskTitleRef.current = 'Replay';
+    playgroundExecutionWasRunningRef.current = false;
+    playgroundExecutionStartedAtRef.current = null;
+    playgroundTaskTitleRef.current = 'API Playground';
     setReplayExecutionStatus({
       running: false,
       stoppable: false,
@@ -727,7 +806,7 @@ export default function StudioModePanel({
         <ReplayExecutionPanel
           executionScopeKey={currentTargetSignature}
           externalRunRequest={activeExternalRunRequest}
-          onBeforeExecutionStart={stopRunningTimelineExecution}
+          onBeforeExecutionStart={prepareReplayExecution}
           onExecutionStatusChange={handleReplayExecutionStatusChange}
           playground={playground}
           replayTitle={replayTitle}
@@ -742,7 +821,7 @@ export default function StudioModePanel({
         <Playground
           externalRunRequest={activePlaygroundExternalRunRequest}
           inputActions={playgroundInputActions}
-          onBeforeExecutionStart={stopRunningTimelineExecution}
+          onBeforeExecutionStart={preparePlaygroundExecution}
           onExecutionStatusChange={handlePlaygroundExecutionStatusChange}
           onHeaderChange={playgroundActive ? onHeaderChange : undefined}
           playground={playground}

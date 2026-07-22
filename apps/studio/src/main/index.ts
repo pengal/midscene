@@ -17,6 +17,7 @@ import {
   IPC_CHANNELS,
   type OpenImagePreviewRequest,
   type PrepareRecorderMarkdownReplayRequest,
+  type SendWeComCompletionNotificationRequest,
   type WriteFileRequest,
   type WriteReportFileRequest,
 } from '@shared/electron-contract';
@@ -60,6 +61,7 @@ import { configureStudioShellEnvHydration } from './shell-env';
 import { StudioArtifactCleanup } from './studio-artifact-cleanup';
 import { studioUpdater } from './updater';
 import { registerUpdaterHandlers } from './updater-handlers';
+import { sendWeComCompletionNotification } from './wecom-notification';
 import { registerWindowRevealHandlers } from './window-reveal';
 
 // macOS GUI launches (Finder, Dock) skip the user's login shell, so
@@ -801,6 +803,11 @@ const registerIpcHandlers = () => {
   ipcMain.handle(
     IPC_CHANNELS.prepareRecorderMarkdownReplay,
     async (_event, request) => prepareRecorderMarkdownReplayBundle(request),
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.sendWeComCompletionNotification,
+    (_event, request: SendWeComCompletionNotificationRequest) =>
+      sendWeComCompletionNotification(request),
   );
 };
 
