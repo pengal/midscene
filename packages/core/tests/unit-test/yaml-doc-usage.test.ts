@@ -168,6 +168,8 @@ tasks:
         deepLocate: true
         xpath: //*[@id="upload"]
         cacheable: false
+        repeat: 5
+        interval: 100
         fileChooserAccept:
           - ./fixtures/image1.jpg
           - ./fixtures/image2.png
@@ -247,6 +249,8 @@ tasks:
       deepLocate: true,
       xpath: '//*[@id="upload"]',
       cacheable: false,
+      repeat: 5,
+      interval: 100,
       fileChooserAccept: ['./fixtures/image1.jpg', './fixtures/image2.png'],
     });
     expect(agent.aiTap).toHaveBeenCalledWith(

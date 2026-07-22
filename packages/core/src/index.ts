@@ -60,6 +60,7 @@ export {
   Agent,
   type AgentOpt,
   type AiActOptions,
+  type AiTapOptions,
   type GherkinStepKeyword,
   type MidsceneUsageMetrics,
   type RunGherkinScenarioOptions,

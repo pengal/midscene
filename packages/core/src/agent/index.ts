@@ -22,4 +22,4 @@ export type {
 
 export type { AgentOpt } from '../types';
 export type { RecordToReportOptions, RecordToReportScreenshot } from '../types';
-export type { AiActOptions } from './agent';
+export type { AiActOptions, AiTapOptions } from './agent';

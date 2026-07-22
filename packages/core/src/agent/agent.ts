@@ -115,6 +115,13 @@ export type AiActOptions = {
   context?: string;
 };
 
+export type AiTapOptions = LocateOption & {
+  /** Number of taps to perform at the initially located point. */
+  repeat?: number;
+  /** Delay in milliseconds between repeated taps. */
+  interval?: number;
+};
+
 type AiActInternalOptions = AiActOptions & {
   _internalReportDisplay?: {
     type?: TaskTitleType;
@@ -706,10 +713,7 @@ export class Agent<
     return output;
   }
 
-  async aiTap(
-    locatePrompt: TUserPrompt,
-    opt?: LocateOption & { fileChooserAccept?: string | string[] },
-  ): Promise<void> {
+  async aiTap(locatePrompt: TUserPrompt, opt?: AiTapOptions): Promise<void> {
     assert(locatePrompt, 'missing locate prompt for tap');
 
     const detailedLocateParam = buildDetailedLocateParam(locatePrompt, opt);
@@ -721,6 +725,8 @@ export class Agent<
     await withFileChooser(this.interface, fileChooserAccept, async () => {
       await this.callActionInActionSpace('Tap', {
         locate: detailedLocateParam,
+        repeat: opt?.repeat,
+        interval: opt?.interval,
       });
     });
   }

@@ -11,6 +11,7 @@ import { getDebug } from '@midscene/shared/logger';
 import { _keyDefinitions } from '@midscene/shared/us-keyboard-layout';
 import { z } from 'zod';
 import type { ElementCacheFeature, Rect, Size, UIContext } from '../types';
+import { sleep } from '../utils';
 
 export interface FileChooserHandler {
   accept(files: string[]): Promise<void>;
@@ -332,9 +333,25 @@ function defineLocatedPointAction<
 // Tap
 export const actionTapParamSchema = z.object({
   locate: getMidsceneLocationSchema().describe('The element to be tapped'),
+  repeat: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .default(1)
+    .describe('Number of taps to perform at the located point'),
+  interval: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .default(0)
+    .describe('Delay in milliseconds between repeated taps'),
 });
 export type ActionTapParam = {
   locate: LocateResultElement;
+  repeat?: number;
+  interval?: number;
 };
 
 export const defineActionTap = (
@@ -349,8 +366,16 @@ export const defineActionTap = (
       locate: { prompt: 'the "Submit" button' },
     },
     missingLocateMessage: 'Element not found, cannot tap',
-    call: async (point) => {
-      await tap(point);
+    call: async (point, param) => {
+      const repeat = param.repeat ?? 1;
+      const interval = param.interval ?? 0;
+
+      for (let index = 0; index < repeat; index++) {
+        await tap(point);
+        if (interval > 0 && index < repeat - 1) {
+          await sleep(interval);
+        }
+      }
     },
   });
 };

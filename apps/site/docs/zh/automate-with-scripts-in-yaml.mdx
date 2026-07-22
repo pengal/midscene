@@ -605,6 +605,8 @@ tasks:
         deepLocate: <boolean> # 可选，是否为该元素开启深度定位。默认值为 False
         xpath: <xpath> # 可选，目标元素的 xpath 路径，用于执行当前操作。如果提供了这个 xpath，Midscene 会优先使用该 xpath 来找到元素，然后依次使用缓存和 AI 模型。默认值为空
         cacheable: <boolean> # 可选，当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 True
+        repeat: <number> # 可选，在首次定位出的坐标上连续点击的次数，必须为正整数。默认值为 1
+        interval: <number> # 可选，连续点击之间的等待时间（毫秒），必须为非负整数。默认值为 0
         fileChooserAccept: <path> | [<path1>, <path2>] # 可选，当点击触发文件选择器时，指定要上传的文件路径；仅在 web 中可用
 
       # 鼠标悬停一个元素，用 prompt 描述元素位置

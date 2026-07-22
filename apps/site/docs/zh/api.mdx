@@ -244,6 +244,8 @@ function aiTap(locate: string | Object, options?: Object): Promise<void>;
     - `deepLocate?: boolean` - 是否开启[深度定位](#深度定位deeplocate)。该参数原来叫 `deepThink`，现已更名为 `deepLocate`。默认值为 false。
     - `xpath?: string` - 目标元素的 xpath 路径，用于执行当前操作。如果提供了这个 xpath，Midscene 会优先使用该 xpath 来找到元素，然后依次使用缓存和 AI 模型。默认值为空
     - `cacheable?: boolean` - 当启用 [缓存功能](./caching.mdx) 时，是否允许缓存当前 API 调用结果。默认值为 true
+    - `repeat?: number` - 在首次定位出的坐标上执行点击的次数，必须为正整数，默认值为 1。Midscene 只定位一次，之后的每次点击都复用同一个坐标。
+    - `interval?: number` - 连续点击之间的等待时间，单位为毫秒，必须为非负整数，默认值为 0。
     - `fileChooserAccept?: string | string[]` - 当文件选择器弹出时，指定对应的文件路径。可以是单个文件路径或路径数组。仅在 web 页面（Playwright、Puppeteer 或 Chrome extension Bridge mode）中可用。
       - **注意**：如果文件输入框不支持多文件（没有 `multiple` 属性），但是传入了多个文件，会抛出错误。
       - **注意**：如果点击触发了文件选择器但没有传入 `fileChooserAccept` 参数，文件选择器会被忽略，页面可以继续正常操作。
@@ -259,6 +261,9 @@ await agent.aiTap('页面顶部的登录按钮');
 
 // 使用 deepLocate 功能精确定位元素
 await agent.aiTap('页面顶部的登录按钮', { deepLocate: true });
+
+// 只定位一次，然后以 100 毫秒的间隔在同一坐标点击 5 次
+await agent.aiTap('攻击按钮', { repeat: 5, interval: 100 });
 
 // 文件上传：点击上传按钮并选择文件
 await agent.aiTap('选择文件按钮', { fileChooserAccept: ['./document.pdf'] });
