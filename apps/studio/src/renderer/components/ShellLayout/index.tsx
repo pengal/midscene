@@ -32,6 +32,10 @@ import { ModelEnvConfigModal } from './ModelEnvConfigModal';
 import { loadAgentOptions, saveAgentOptions } from './agent-options-storage';
 import { hasCompleteModelEnvConfig } from './connectivity-env';
 import { loadModelEnvText, saveModelEnvText } from './model-env-storage';
+import {
+  loadReportSettings,
+  saveReportSettings,
+} from './report-settings-storage';
 import type { ShellActiveView } from './types';
 
 export type { ShellActiveView };
@@ -48,6 +52,9 @@ const SIDEBAR_TOGGLE_LEFT = 98;
 const SIDEBAR_TRANSITION_CLASS = 'duration-200 ease-[cubic-bezier(0.2,0,0,1)]';
 const STUDIO_RIGHT_PANEL_ANIMATION_MS = 160;
 const debugAgentOptions = getDebug('studio:agent-options', { console: true });
+const debugReportSettings = getDebug('studio:report-settings', {
+  console: true,
+});
 
 const requireElectronShell = () => {
   if (!window.electronShell) {
@@ -192,6 +199,10 @@ export default function ShellLayout() {
   );
   const [agentOptions, setAgentOptions] = useState(() => loadAgentOptions());
   const initialAgentOptionsRef = useRef(agentOptions);
+  const [reportSettings, setReportSettings] = useState(() =>
+    loadReportSettings(),
+  );
+  const initialReportSettingsRef = useRef(reportSettings);
   const [sidebarWidth, setSidebarWidth] = useState<number>(() =>
     readPersistedWidth(
       SIDEBAR_WIDTH_STORAGE_KEY,
@@ -218,6 +229,17 @@ export default function ShellLayout() {
       .updateAgentOptions(initialAgentOptionsRef.current)
       .catch((error) =>
         debugAgentOptions('Failed to restore Agent options:', error),
+      );
+  }, []);
+  useEffect(() => {
+    const runtime = window.studioRuntime;
+    if (!runtime) {
+      return;
+    }
+    void runtime
+      .updateReportSettings(initialReportSettingsRef.current)
+      .catch((error) =>
+        debugReportSettings('Failed to restore report settings:', error),
       );
   }, []);
   const clearStudioRightPanelCloseTimer = useCallback(() => {
@@ -580,19 +602,27 @@ export default function ShellLayout() {
       <ModelEnvConfigModal
         onClose={closeModelModal}
         agentOptionsValue={agentOptions}
-        onSave={async ({ text, agentOptions: nextAgentOptions }) => {
+        onSave={async ({
+          text,
+          agentOptions: nextAgentOptions,
+          reportSettings: nextReportSettings,
+        }) => {
           const runtime = window.studioRuntime;
           if (!runtime) {
             throw new Error('Studio runtime is not available.');
           }
           await runtime.updateAgentOptions(nextAgentOptions);
+          await runtime.updateReportSettings(nextReportSettings);
           saveModelEnvText(text);
           setModelEnvText(text);
           saveAgentOptions(nextAgentOptions);
           setAgentOptions(nextAgentOptions);
+          saveReportSettings(nextReportSettings);
+          setReportSettings(nextReportSettings);
           closeModelModal();
         }}
         open={modelModalOpen}
+        reportSettingsValue={reportSettings}
         textValue={modelEnvText}
       />
     </div>

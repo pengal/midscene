@@ -11,11 +11,14 @@ import { getDebug } from '@midscene/shared/logger';
 import type { StudioAgentOptions } from '@shared/agent-options';
 import type { DiscoveredDevice } from '@shared/electron-contract';
 import type { PlaygroundBootstrap } from '@shared/electron-contract';
+import type { StudioReportSettings } from '@shared/report-settings';
 import { DEFAULT_STUDIO_WEB_VIEWPORT } from '@shared/web-viewport';
 import { ensureStudioShellEnvHydrated } from '../shell-env';
 import { createStudioCorsOptions } from './cors';
 import type { DeviceDiscoveryService } from './device-discovery';
 import type { PlaygroundRuntimeService } from './types';
+
+type StudioEffectiveAgentOptions = StudioAgentOptions & StudioReportSettings;
 
 const require = createRequire(__filename);
 const debugWebRuntime = getDebug('studio:web-runtime', { console: true });
@@ -338,7 +341,7 @@ async function prepareStudioWebPlatform({
   getAgentOptions,
 }: {
   loadWebModule: typeof loadWebPlaygroundModule;
-  getAgentOptions: () => StudioAgentOptions;
+  getAgentOptions: () => StudioEffectiveAgentOptions;
 }): Promise<PreparedPlaygroundPlatform> {
   const webModule = await loadWebModule();
   // The two cleanup baskets are kept separate so the playground server's
@@ -530,7 +533,7 @@ const createStudioPlatformSpecs = ({
   loadHarmonyModule?: typeof loadHarmonyPlaygroundModule;
   loadIosModule?: typeof loadIosPlaygroundModule;
   loadWebModule?: typeof loadWebPlaygroundModule;
-  getAgentOptions?: () => StudioAgentOptions;
+  getAgentOptions?: () => StudioEffectiveAgentOptions;
 } = {}): StudioPlatformSpec[] => [
   {
     id: 'web',
@@ -652,6 +655,11 @@ export function createMultiPlatformRuntimeService({
   resolvePackageStaticDir?: (packageName: string) => string;
 } = {}): PlaygroundRuntimeService {
   let agentOptions: StudioAgentOptions = {};
+  let reportSettings: StudioReportSettings = {};
+  const getEffectiveAgentOptions = (): StudioEffectiveAgentOptions => ({
+    ...agentOptions,
+    ...reportSettings,
+  });
   let bootstrap: PlaygroundBootstrap = {
     status: 'starting',
     serverUrl: null,
@@ -707,7 +715,7 @@ export function createMultiPlatformRuntimeService({
                         PuppeteerAgent: runtimeModules.PuppeteerAgent,
                         launchPuppeteerPage: runtimeModules.launchPuppeteerPage,
                       }),
-                      getAgentOptions: () => agentOptions,
+                      getAgentOptions: getEffectiveAgentOptions,
                     }),
                 },
                 {
@@ -723,7 +731,7 @@ export function createMultiPlatformRuntimeService({
                     return runtimeModules.androidPlaygroundPlatform.prepare({
                       staticDir,
                       scrcpyServer,
-                      getAgentOptions: () => agentOptions,
+                      getAgentOptions: getEffectiveAgentOptions,
                     });
                   },
                 },
@@ -735,7 +743,7 @@ export function createMultiPlatformRuntimeService({
                   prepare: (staticDir) =>
                     runtimeModules.iosPlaygroundPlatform.prepare({
                       staticDir,
-                      getAgentOptions: () => agentOptions,
+                      getAgentOptions: getEffectiveAgentOptions,
                     }),
                 },
                 {
@@ -747,7 +755,7 @@ export function createMultiPlatformRuntimeService({
                     runtimeModules.harmonyPlaygroundPlatform.prepare({
                       staticDir,
                       deferConnection: true,
-                      getAgentOptions: () => agentOptions,
+                      getAgentOptions: getEffectiveAgentOptions,
                     }),
                 },
                 {
@@ -759,7 +767,7 @@ export function createMultiPlatformRuntimeService({
                     runtimeModules.computerPlaygroundPlatform.prepare({
                       staticDir,
                       getWindowController: () => null,
-                      getAgentOptions: () => agentOptions,
+                      getAgentOptions: getEffectiveAgentOptions,
                     }),
                 },
               ]
@@ -770,7 +778,7 @@ export function createMultiPlatformRuntimeService({
                 loadHarmonyModule,
                 loadIosModule,
                 loadWebModule,
-                getAgentOptions: () => agentOptions,
+                getAgentOptions: getEffectiveAgentOptions,
               }),
           resolvePackageStaticDir,
         );
@@ -834,6 +842,9 @@ export function createMultiPlatformRuntimeService({
     start,
     async updateAgentOptions(nextOptions) {
       agentOptions = nextOptions;
+    },
+    async updateReportSettings(nextSettings) {
+      reportSettings = nextSettings;
     },
   };
 }

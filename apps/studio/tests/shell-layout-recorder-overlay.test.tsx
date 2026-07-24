@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
         waitAfterAction?: number;
         screenshotShrinkFactor?: number;
       };
+      reportSettings: {
+        outputFormat?: 'single-html' | 'html-and-external-assets';
+      };
     }) => void | Promise<void>;
   },
   saveAgentOptions: vi.fn(),
@@ -241,7 +244,11 @@ describe('ShellLayout right panel tabs', () => {
             resolveRuntimeUpdate = resolve;
           }),
       );
-    vi.stubGlobal('studioRuntime', { updateAgentOptions });
+    const updateReportSettings = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('studioRuntime', {
+      updateAgentOptions,
+      updateReportSettings,
+    });
     const { root } = await renderShellLayout();
     const agentOptions = {
       replanningCycleLimit: 0,
@@ -254,6 +261,7 @@ describe('ShellLayout right panel tabs', () => {
       savePromise = mocks.modelEnvModalProps?.onSave?.({
         text: 'MIDSCENE_MODEL_NAME=test-model',
         agentOptions,
+        reportSettings: { outputFormat: 'single-html' },
       });
       await Promise.resolve();
     });
@@ -267,6 +275,9 @@ describe('ShellLayout right panel tabs', () => {
     });
 
     expect(mocks.saveAgentOptions).toHaveBeenCalledWith(agentOptions);
+    expect(updateReportSettings).toHaveBeenLastCalledWith({
+      outputFormat: 'single-html',
+    });
     await act(async () => root.unmount());
   });
 

@@ -67,6 +67,8 @@ const studioRuntimeApi: StudioRuntimeApi = {
     ipcRenderer.invoke(IPC_CHANNELS.runConnectivityTest, request),
   updateAgentOptions: (options) =>
     ipcRenderer.invoke(IPC_CHANNELS.updateAgentOptions, options),
+  updateReportSettings: (settings) =>
+    ipcRenderer.invoke(IPC_CHANNELS.updateReportSettings, settings),
   generateRecorderCode: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.generateRecorderCode, request),
   generateRecorderMetadata: (request) =>

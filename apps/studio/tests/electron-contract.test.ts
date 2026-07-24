@@ -22,6 +22,9 @@ describe('IPC_CHANNELS', () => {
     expect(IPC_CHANNELS.setDiscoveryPollingPaused).toBe(
       'studio:set-discovery-polling-paused',
     );
+    expect(IPC_CHANNELS.updateReportSettings).toBe(
+      'studio:update-report-settings',
+    );
     expect(IPC_CHANNELS.generateRecorderCode).toBe(
       'studio:generate-recorder-code',
     );

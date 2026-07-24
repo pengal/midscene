@@ -35,6 +35,7 @@ import {
 } from 'electron';
 import type { TitleBarOverlay } from 'electron';
 import { normalizeStudioAgentOptions } from '../shared/agent-options';
+import { normalizeStudioReportSettings } from '../shared/report-settings';
 import { MACOS_TRAFFIC_LIGHT_POSITION } from '../shared/titlebar-layout';
 import { startStudioEventLoopWatchdog } from './performance-watchdog';
 import { requestPlaygroundBootstrap } from './playground/bootstrap-request';
@@ -750,6 +751,14 @@ const registerIpcHandlers = () => {
       normalizeStudioAgentOptions(options),
     );
   });
+  ipcMain.handle(
+    IPC_CHANNELS.updateReportSettings,
+    async (_event, settings) => {
+      await (await getPlaygroundRuntime()).updateReportSettings(
+        normalizeStudioReportSettings(settings),
+      );
+    },
+  );
   ipcMain.handle(IPC_CHANNELS.generateRecorderCode, async (_event, request) => {
     return generateRecorderCodeInMain(request);
   });

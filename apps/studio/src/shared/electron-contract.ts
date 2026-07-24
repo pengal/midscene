@@ -8,6 +8,7 @@ import type {
   MidsceneRecorderTarget,
 } from '@midscene/shared/recorder';
 import type { StudioAgentOptions } from './agent-options';
+import type { StudioReportSettings } from './report-settings';
 
 /**
  * IPC channel names bridging the Midscene Studio main process and renderer.
@@ -38,6 +39,7 @@ export const IPC_CHANNELS = {
   setDiscoveryPollingPaused: 'studio:set-discovery-polling-paused',
   runConnectivityTest: 'studio:run-connectivity-test',
   updateAgentOptions: 'studio:update-agent-options',
+  updateReportSettings: 'studio:update-report-settings',
   generateRecorderCode: 'studio:generate-recorder-code',
   generateRecorderMetadata: 'studio:generate-recorder-metadata',
   describeRecorderUIEvents: 'studio:describe-recorder-ui-events',
@@ -288,6 +290,7 @@ export interface StudioRuntimeApi {
     request: ConnectivityTestRequest,
   ) => Promise<ConnectivityTestResult>;
   updateAgentOptions: (options: StudioAgentOptions) => Promise<void>;
+  updateReportSettings: (settings: StudioReportSettings) => Promise<void>;
   generateRecorderCode: (
     request: GenerateRecorderCodeRequest,
   ) => Promise<GenerateRecorderCodeResult>;

@@ -232,6 +232,7 @@ describe('ModelEnvConfigModal', () => {
         waitAfterAction: 500,
         screenshotShrinkFactor: 2,
       },
+      reportSettings: {},
     });
 
     await unmountModal(root);
@@ -249,6 +250,7 @@ describe('ModelEnvConfigModal', () => {
     expect(onSave).toHaveBeenCalledWith({
       text: VALID_ENV_TEXT,
       agentOptions: {},
+      reportSettings: {},
     });
     expect(container.textContent).toContain('Runtime sync failed');
     expect(getButtonByText(container, 'Save').disabled).toBe(false);
@@ -474,6 +476,7 @@ describe('ModelEnvConfigModal', () => {
     expect(onSave).toHaveBeenCalledWith({
       text: VALID_ENV_TEXT,
       agentOptions: {},
+      reportSettings: {},
     });
 
     await unmountModal(root);

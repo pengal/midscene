@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StudioAgentOptions } from '../../../shared/agent-options';
+import type { StudioReportSettings } from '../../../shared/report-settings';
 import { MaskedIcon } from '../MaskedIcon';
 import {
   AgentOptionConfigForm,
@@ -9,6 +10,7 @@ import {
 } from './AgentOptionConfigForm';
 import { ModelEnvConfigFormFields } from './ModelEnvConfigFormFields';
 import { ModelEnvConfigStatus } from './ModelEnvConfigStatus';
+import { ReportSettingsConfigForm } from './ReportSettingsConfigForm';
 import {
   parseEnvText,
   resolveModelConnection,
@@ -28,10 +30,12 @@ export interface ModelEnvConfigModalProps {
   initialTab?: TabKey;
   textValue?: string;
   agentOptionsValue?: StudioAgentOptions;
+  reportSettingsValue?: StudioReportSettings;
   onClose: () => void;
   onSave?: (payload: {
     text: string;
     agentOptions: StudioAgentOptions;
+    reportSettings: StudioReportSettings;
   }) => void | Promise<void>;
 }
 
@@ -192,6 +196,7 @@ export function ModelEnvConfigModal({
   initialTab = 'text',
   textValue: initialTextValue,
   agentOptionsValue: initialAgentOptionsValue,
+  reportSettingsValue: initialReportSettingsValue,
   onClose,
   onSave,
 }: ModelEnvConfigModalProps) {
@@ -201,6 +206,9 @@ export function ModelEnvConfigModal({
     useState<AgentOptionFormValues>(() =>
       agentOptionsToFormValues(initialAgentOptionsValue ?? {}),
     );
+  const [reportSettings, setReportSettings] = useState<StudioReportSettings>(
+    initialReportSettingsValue ?? {},
+  );
   const [testStatus, setTestStatus] = useState<TestStatus>({ kind: 'idle' });
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -228,10 +236,17 @@ export function ModelEnvConfigModal({
     setAgentOptionValues(
       agentOptionsToFormValues(initialAgentOptionsValue ?? {}),
     );
+    setReportSettings(initialReportSettingsValue ?? {});
     setTestStatus({ kind: 'idle' });
     setIsSaving(false);
     setSaveError(null);
-  }, [initialAgentOptionsValue, initialTab, initialTextValue, open]);
+  }, [
+    initialAgentOptionsValue,
+    initialReportSettingsValue,
+    initialTab,
+    initialTextValue,
+    open,
+  ]);
 
   useEffect(() => () => clearPendingSaveTimer(), []);
 
@@ -307,11 +322,23 @@ export function ModelEnvConfigModal({
     );
   };
 
+  const handleReportSettingsChange = (
+    nextReportSettings: StudioReportSettings,
+  ) => {
+    clearPendingSaveTimer();
+    testRunIdRef.current += 1;
+    setReportSettings(nextReportSettings);
+    setSaveError(null);
+    setTestStatus((currentStatus) =>
+      currentStatus.kind === 'idle' ? currentStatus : { kind: 'idle' },
+    );
+  };
+
   const saveConfig = async (agentOptions: StudioAgentOptions) => {
     setIsSaving(true);
     setSaveError(null);
     try {
-      await onSave?.({ text, agentOptions });
+      await onSave?.({ text, agentOptions, reportSettings });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -450,6 +477,11 @@ export function ModelEnvConfigModal({
           error={parsedAgentOptions.error ?? saveError}
           onChange={handleAgentOptionChange}
           values={agentOptionValues}
+        />
+        <div className="mx-[21px] my-[16px] h-px shrink-0 bg-border-control" />
+        <ReportSettingsConfigForm
+          onChange={handleReportSettingsChange}
+          value={reportSettings}
         />
 
         <EnvModalFooter

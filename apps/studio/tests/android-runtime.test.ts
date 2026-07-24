@@ -256,6 +256,9 @@ describe('playground runtime bootstrap', () => {
       waitAfterAction: 500,
       screenshotShrinkFactor: 2,
     });
+    await runtime.updateReportSettings({
+      outputFormat: 'html-and-external-assets',
+    });
 
     const webPlatform = capturedPlatforms?.find(
       (platform) => platform.id === 'web',
@@ -317,6 +320,7 @@ describe('playground runtime bootstrap', () => {
       replanningCycleLimit: 12,
       waitAfterAction: 500,
       screenshotShrinkFactor: 2,
+      outputFormat: 'html-and-external-assets',
       cacheId: 'studio-web',
     });
 
@@ -334,6 +338,7 @@ describe('playground runtime bootstrap', () => {
           replanningCycleLimit?: number;
           waitAfterAction?: number;
           screenshotShrinkFactor?: number;
+          outputFormat?: 'single-html' | 'html-and-external-assets';
         };
       }) => ({
         platformId: 'harmony',
@@ -407,6 +412,7 @@ describe('playground runtime bootstrap', () => {
       screenshotShrinkFactor: 2,
     };
     await runtime.updateAgentOptions(agentOptions);
+    await runtime.updateReportSettings({ outputFormat: 'single-html' });
 
     await capturedPlatforms?.[3]?.prepare();
 
@@ -416,6 +422,9 @@ describe('playground runtime bootstrap', () => {
       getAgentOptions: expect.any(Function),
     });
     const prepareOptions = harmonyPrepare.mock.calls[0]?.[0];
-    expect(prepareOptions?.getAgentOptions?.()).toEqual(agentOptions);
+    expect(prepareOptions?.getAgentOptions?.()).toEqual({
+      ...agentOptions,
+      outputFormat: 'single-html',
+    });
   });
 });

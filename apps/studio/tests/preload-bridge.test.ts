@@ -86,6 +86,9 @@ describe('preload bridge', () => {
       waitAfterAction: 500,
       screenshotShrinkFactor: 2,
     });
+    await studioRuntimeApi.updateReportSettings({
+      outputFormat: 'html-and-external-assets',
+    });
     await studioRuntimeApi.generateRecorderCode({
       type: 'playwright',
       input: {
@@ -193,6 +196,12 @@ describe('preload bridge', () => {
           replanningCycleLimit: 12,
           waitAfterAction: 500,
           screenshotShrinkFactor: 2,
+        },
+      ],
+      [
+        IPC_CHANNELS.updateReportSettings,
+        {
+          outputFormat: 'html-and-external-assets',
         },
       ],
       [
